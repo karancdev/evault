@@ -57,7 +57,7 @@ export default async function handler(req, res) {
       }
     } catch (error) {
        console.error('Network Error:', error);
-       return res.status(500).json({ error: 'Network request to Supabase failed' });
+       return res.status(500).json({ error: 'Network request to Supabase failed', details: error.message });
     }
   }
 
@@ -75,7 +75,7 @@ export default async function handler(req, res) {
       }
     } catch (error) {
        console.error('Network Error:', error);
-       return res.status(500).json({ error: 'Network request to Supabase failed' });
+       return res.status(500).json({ error: 'Network request to Supabase failed', details: error.message });
     }
   }
 
