@@ -1,27 +1,38 @@
 // api/webhooks/clerk.js
 // Syncs Clerk user events to Supabase users table
 
+import { Webhook } from 'svix';
+
 const SUPABASE_URL = 'https://mhsbszeeepiqfypyejys.supabase.co';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const CLERK_WEBHOOK_SECRET = process.env.CLERK_WEBHOOK_SECRET;
 
-async function verifyClerkWebhook(req) {
-  // Clerk signs webhooks with svix — verify signature
-  const svix_id = req.headers['svix-id'];
-  const svix_ts = req.headers['svix-timestamp'];
-  const svix_sig = req.headers['svix-signature'];
-  if (!svix_id || !svix_ts || !svix_sig) return false;
-  // For now accept all — add svix verification in production
-  return true;
-}
-
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
-  const valid = await verifyClerkWebhook(req);
-  if (!valid) return res.status(401).json({ error: 'Invalid signature' });
+  const svix_id = req.headers['svix-id'];
+  const svix_timestamp = req.headers['svix-timestamp'];
+  const svix_signature = req.headers['svix-signature'];
 
-  const { type, data } = req.body;
+  if (!svix_id || !svix_timestamp || !svix_signature) {
+    return res.status(401).json({ error: 'Missing svix headers' });
+  }
+
+  const payload = JSON.stringify(req.body);
+  const wh = new Webhook(CLERK_WEBHOOK_SECRET);
+
+  let evt;
+  try {
+    evt = wh.verify(payload, {
+      'svix-id': svix_id,
+      'svix-timestamp': svix_timestamp,
+      'svix-signature': svix_signature,
+    });
+  } catch (err) {
+    return res.status(401).json({ error: 'Invalid webhook signature' });
+  }
+
+  const { type, data } = evt;
   const headers = {
     'Content-Type': 'application/json',
     'apikey': SUPABASE_SERVICE_KEY,

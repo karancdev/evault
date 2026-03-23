@@ -37,6 +37,7 @@ const CATEGORY_COLORS = {
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Cache-Control', 's-maxage=10, stale-while-revalidate=15');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const H = {
@@ -149,7 +150,6 @@ export default async function handler(req, res) {
       grade:    a.attributes?.find(x => x.name === 'Grade')?.value ?? '',
     }));
 
-    res.setHeader('Cache-Control', 's-maxage=25, stale-while-revalidate=5');
     return res.status(200).json({ packs, recentPulls, totalPacks: packs.length });
 
   } catch (error) {
