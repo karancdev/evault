@@ -30,22 +30,45 @@ export default async function handler(req, res) {
 
   if (type === 'user.created' || type === 'user.updated') {
     const email = data.email_addresses?.[0]?.email_address ?? null;
-    await fetch(`${SUPABASE_URL}/rest/v1/users?on_conflict=clerk_user_id`, {
-      method: 'POST',
-      headers: { ...headers, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({
-        clerk_user_id: data.id,
-        email,
-        updated_at: new Date().toISOString(),
-      }),
-    });
+
+    try {
+      const supabaseRes = await fetch(`${SUPABASE_URL}/rest/v1/users?on_conflict=clerk_user_id`, {
+        method: 'POST',
+        headers: { ...headers, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          clerk_user_id: data.id,
+          email,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+
+      if (!supabaseRes.ok) {
+        const errorText = await supabaseRes.text();
+        console.error('Supabase Insert Error:', errorText);
+        return res.status(500).json({ error: 'Database insert failed', details: errorText });
+      }
+    } catch (error) {
+      console.error('Network Error:', error);
+      return res.status(500).json({ error: 'Network request to Supabase failed', details: error.message });
+    }
   }
 
   if (type === 'user.deleted') {
-    await fetch(
-      `${SUPABASE_URL}/rest/v1/users?clerk_user_id=eq.${encodeURIComponent(data.id)}`,
-      { method: 'DELETE', headers }
-    );
+    try {
+      const supabaseRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/users?clerk_user_id=eq.${encodeURIComponent(data.id)}`,
+        { method: 'DELETE', headers }
+      );
+
+      if (!supabaseRes.ok) {
+        const errorText = await supabaseRes.text();
+        console.error('Supabase Delete Error:', errorText);
+        return res.status(500).json({ error: 'Database delete failed', details: errorText });
+      }
+    } catch (error) {
+      console.error('Network Error:', error);
+      return res.status(500).json({ error: 'Network request to Supabase failed', details: error.message });
+    }
   }
 
   return res.status(200).json({ received: true });
