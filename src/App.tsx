@@ -177,7 +177,7 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
           <div style={{display:"flex",justifyContent:"space-between",fontSize:8,color:"rgba(255,255,255,.3)",...M}}>
             <span>✓ Cancel anytime</span>
             <span>✓ Instant access</span>
-            <span>✓ 7-day refund</span>
+            <span>✓ Secure payment</span>
           </div>
         </div>
       </div>
@@ -421,6 +421,19 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .fi{animation:fi .2s ease both}
 @keyframes si{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
 .si{animation:si .2s ease both}
+/* ── MOBILE RESPONSIVE ── */
+@media(max-width:768px){
+  .nav{padding:0 10px;gap:6px;height:52px;overflow-x:auto}
+  .hstat{display:none}
+  .pack-grid{grid-template-columns:1fr 1fr;gap:8px;padding:8px}
+  .detail-panel.open{position:fixed;inset:0;width:100%!important;z-index:200;border-left:none}
+  aside{width:0!important;min-width:0!important;overflow:hidden!important;border:none!important;display:none}
+  .ticker-wrap{display:none}
+}
+@media(max-width:480px){
+  .pack-grid{grid-template-columns:1fr;gap:8px}
+  .pcard-top{padding:10px 10px 8px}
+}
 `;
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
@@ -618,7 +631,7 @@ function DetailPanel({sel,isPro,alerts,histData,onClose,onUpgrade,onToggleAlert}
           style={{width:"100%",maxWidth:260,padding:"12px",background:"#00ff88",border:"none",borderRadius:10,fontWeight:800,fontSize:13,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace"}}>
           ⚡ Unlock — $29/mo Early Access →
         </button>
-        <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>$29/mo early access · First 100 users · Cancel anytime</div>
+        <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>First 100 users · Cancel anytime · Secure via Lemon Squeezy</div>
       </div>
     </div>
   );
@@ -729,7 +742,7 @@ function Dashboard(){
   const [flt,setFlt]           =useState<"all"|"pos"|"neg">("all");
   const [sel,setSel]           =useState<Pack|null>(null);
   const [budget,setBudget]     =useState<number|null>(null);
-  const [cd,sCd]               =useState(60);
+  const [cd,sCd]               =useState(30);
   const [toasts,setToasts]     =useState<{id:number;msg:string;type:"ok"|"warn"|"err"}[]>([]);
   const toastId                =useRef(0);
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
@@ -979,16 +992,13 @@ function Dashboard(){
 
       {/* NAV */}
       <nav className="nav">
-        <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
-          <div style={{width:28,height:28,borderRadius:7,background:"linear-gradient(135deg,#00ff87,#4f8fff)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>⚡</div>
-          <div>
-            <div style={{fontWeight:800,fontSize:15,color:"#fff",lineHeight:1}}>PackPulse</div>
-            <div style={{fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M}}>COURTYARD DECISION ENGINE</div>
-          </div>
+        <div style={{display:"flex",alignItems:"center",gap:9,flexShrink:0}}>
+          <div style={{width:30,height:30,borderRadius:8,background:"#00ff88",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:15,color:"#000",flexShrink:0}}>P</div>
+          <div style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:18,color:"#00ff88",letterSpacing:"-.5px",lineHeight:1}}>PackPulse</div>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:5,marginLeft:10,padding:"2px 10px",border:"1px solid rgba(0,255,135,.2)",borderRadius:20,background:"rgba(0,255,135,.04)",flexShrink:0}}>
           <span className="ld" style={{width:5,height:5}}/>
-          <span style={{fontSize:8,color:"#00ff88",fontWeight:700,letterSpacing:1,...M}}>{data?.isLive?"LIVE":"SAMPLE"} · ↻{cd}s</span>
+          <span style={{fontSize:8,color:"#00ff88",fontWeight:700,letterSpacing:1,...M}}>{data?.isLive?"LIVE":"SAMPLE"} · {cd}s</span>
         </div>
         {data&&[
           {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,c:"#00ff88"},
@@ -1000,7 +1010,7 @@ function Dashboard(){
             <div className="hstat-v" style={{color:s.c}}>{s.v}</div>
           </div>
         ))}
-        <button onClick={()=>refetch()} disabled={isLoading} style={{marginLeft:"auto",padding:"4px 11px",background:"transparent",border:"1px solid rgba(255,255,255,.07)",borderRadius:5,fontSize:8,color:"rgba(255,255,255,.3)",cursor:"pointer",...M}}>↻ Refresh</button>
+        <button onClick={()=>{refetch();sCd(30);}} disabled={isLoading} style={{marginLeft:"auto",padding:"5px 12px",background:"transparent",border:"1px solid rgba(255,255,255,.1)",borderRadius:6,fontSize:9,color:"rgba(255,255,255,.5)",cursor:isLoading?"not-allowed":"pointer",...M,display:"flex",alignItems:"center",gap:5}}>↻ Refresh</button>
         {/* Auth */}
         {authLoaded&&(user?(
           <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
@@ -1076,7 +1086,7 @@ function Dashboard(){
               <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
                 <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
                   <div style={{flex:1}}>
-                    <h1 style={{fontWeight:800,fontSize:20,color:"#fff",lineHeight:1.1,letterSpacing:-0.5}}>Stop buying packs blind.</h1>
+                    <h1 style={{fontWeight:800,fontSize:22,color:"#fff",lineHeight:1.1,letterSpacing:-0.5,fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
                     <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
                   </div>
                   {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",flexShrink:0}}>Rip a Pack ↗</a>}
@@ -1088,7 +1098,7 @@ function Dashboard(){
                     {l:"PULLS TRACKED",v:`${data.totalPulls}`,s:data.isLive?"live data":"sample",vc:"#fff"},
                     {l:"MARKET AVG EV",v:$x(data.avgEV),s:data.avgEV>=1?"Market healthy":"Below EV",vc:data.avgEV>=1?"#00ff88":"#ff3860"},
                   ].map(s=>(
-                    <div key={s.l} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"8px 11px"}}>
+                    <div key={s.l} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:10,padding:"10px 12px"}}>
                       <div style={{fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.2,...M,marginBottom:3}}>{s.l}</div>
                       <div style={{fontWeight:800,fontSize:18,color:s.vc,lineHeight:1,...M}}>{s.v}</div>
                       <div style={{fontSize:9,color:"rgba(255,255,255,.3)",marginTop:3}}>{s.s}</div>
@@ -1111,6 +1121,7 @@ function Dashboard(){
 
               {/* Toolbar */}
               <div style={{display:"flex",alignItems:"center",gap:4,padding:"5px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,flexWrap:"wrap" as const}}>
+                <span style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginRight:4}}>{rows.length} packs</span>
                 <button className={`tb${flt==="all"?" on":""}`} onClick={()=>setFlt("all")}>All</button>
                 <button className={`tb${flt==="pos"?" on":""}`} onClick={()=>setFlt("pos")}>+EV Only</button>
                 <button className={`tb${flt==="neg"?" on":""}`} onClick={()=>setFlt("neg")}>−EV Only</button>
@@ -1136,7 +1147,7 @@ function Dashboard(){
                           <div style={{display:"flex",alignItems:"flex-start",gap:9,marginBottom:10}}>
                             <div style={{width:44,height:58,borderRadius:7,overflow:"hidden",background:"#060608",border:"1px solid rgba(255,255,255,.07)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
                               <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}
-                                onError={(e)=>{const el=e.target as HTMLImageElement;el.style.display="none";if(el.parentElement)el.parentElement.innerHTML=`<span style="font-size:9px;font-weight:800;color:${catC}">${pack.category.slice(0,4)}</span>`;}}/>
+                                onError={(e)=>{const el=e.target as HTMLImageElement;el.style.display="none";if(el.parentElement){el.parentElement.style.background="#0d1220";el.parentElement.innerHTML=`<span style="font-size:10px;font-weight:800;color:${catC};text-align:center;line-height:1.2;padding:3px">${pack.name.split(" ").slice(0,2).join("<br/>")}</span>`;}}}/>
                             </div>
                             <div style={{flex:1,minWidth:0}}>
                               <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginBottom:2,...M}}>
@@ -1247,7 +1258,7 @@ function Dashboard(){
                 style={{width:"100%",maxWidth:280,padding:"12px",background:"#00ff88",border:"none",borderRadius:10,fontWeight:800,fontSize:13,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace",marginTop:4}}>
                 ⚡ Unlock — $29/mo Early Access →
               </button>
-              <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>First 25 users · Cancel anytime · 7-day refund</div>
+              <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>First 100 users · Cancel anytime · Secure checkout</div>
             </div>
           ):(
             <div style={{flex:1,overflowY:"auto",padding:16}}>
@@ -1309,8 +1320,8 @@ function Dashboard(){
           {/* ═══ PULL FEED ═══ */}
           {data&&view==="feed"&&(
             <div style={{flex:1,overflowY:"auto",padding:10,display:"flex",flexDirection:"column",gap:6}}>
-              <div style={{padding:"4px 2px 6px",fontSize:11,color:"rgba(255,255,255,.3)"}}>{data.recentPulls.length} most recent pulls from Courtyard.io — live feed</div>
-              {(isPro ? data.recentPulls : data.recentPulls.slice(0,5)).map((pull,_pullIdx)=>{
+              <div style={{padding:"6px 2px 10px",display:"flex",alignItems:"center",gap:10}}><span style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:16,color:"#fff"}}>Live Pull Feed</span><span style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>{isPro?`${Math.min(data.recentPulls.length,50)} pulls`:"8 pulls — upgrade for 50"}</span>{!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{marginLeft:"auto",padding:"3px 10px",background:"rgba(0,255,136,.1)",border:"1px solid rgba(0,255,136,.25)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade for 50</button>}</div>
+              {(isPro ? data.recentPulls.slice(0,50) : data.recentPulls.slice(0,8)).map((pull,_pullIdx)=>{
                 const name=pull.buyer??pull.user??"anon";
                 const fmv=pull.fmv??0;
                 const packId=pull.packId??"";
@@ -1322,13 +1333,13 @@ function Dashboard(){
                 const timeStr=pull.txTime??pull.timestamp??"";
                 const cardImg=pull.image??"";
                 return(
-                  <div key={pull.id} className="feed-card" style={{alignItems:"center"}}>
+                  <div key={pull.id} className="feed-card" style={{alignItems:"center",gap:12}}>
                     {/* Card image */}
                     {cardImg?(
-                      <img src={cardImg} alt="" style={{width:44,height:60,objectFit:"contain",borderRadius:4,flexShrink:0,background:"#0d1220"}}
+                      <img src={cardImg} alt="" style={{width:56,height:76,objectFit:"contain",borderRadius:6,flexShrink:0,background:"#0d1220"}}
                         onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}}/>
                     ):(
-                      <div style={{width:44,height:60,borderRadius:4,background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,color:"rgba(255,255,255,.3)",...M}}>IMG</div>
+                      <div style={{width:56,height:76,borderRadius:6,background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,color:"rgba(255,255,255,.15)"}}>🃏</div>
                     )}
                     <div style={{flex:1,minWidth:0}}>
                       <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3,flexWrap:"wrap" as const}}>
