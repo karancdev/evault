@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!--
+    Source logo for Packpuse brand.
+    The letter "P" uses the 'Syne' display font (https://fonts.google.com/specimen/Syne).
+    When this SVG is rendered in an environment where 'Syne' is not installed the
+    browser / renderer will fall back to Arial / sans-serif, which may shift
+    the letter position slightly. For pixel-perfect exports, ensure the font is
+    available (or run `npm run generate:logos` which embeds the rasterised output).
+  -->
+  <defs>
+    <style>text { font-family: 'Syne', Arial, sans-serif; font-weight: 800; font-size: 70px; fill: #000000; }</style>
+  </defs>
+  <rect width="100" height="100" rx="15" fill="#00FF88"/>
+  <text x="50" y="75" text-anchor="middle">P</text>
+</svg>
