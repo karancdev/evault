@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80">
+  <!-- PackPulse wordmark: icon + logotype -->
+
+  <!-- Icon (scaled-down version of logo.svg, 64×64 centred in 80×80 area) -->
+  <g transform="translate(8,8) scale(0.64)">
+    <rect width="100" height="100" rx="18" fill="#00FF88"/>
+    <path
+      d="
+        M 24 20
+        L 24 80
+        L 38 80
+        L 38 56
+        L 54 56
+        A 16 18 0 0 0 54 20
+        Z
+        M 38 32
+        L 54 32
+        A 6 6 0 0 1 54 44
+        L 38 44
+        Z
+      "
+      fill="#060608"
+      fill-rule="evenodd"
+    />
+  </g>
+
+  <!-- Logotype: "Pack" + "Pulse" in a widely-available sans-serif.
+       This file is used as an SVG reference (not exported to PNG by
+       export-logo.js).  If you need pixel-perfect cross-platform rendering,
+       convert the text below to paths with Inkscape / FontForge. -->
+  <text
+    x="88"
+    y="52"
+    font-family="'Arial', 'Helvetica Neue', Helvetica, sans-serif"
+    font-size="36"
+    font-weight="900"
+    letter-spacing="-1"
+    fill="#00FF88"
+  >Pack<tspan fill="#f0f0f0">Pulse</tspan></text>
+</svg>
