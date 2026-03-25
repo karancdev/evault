@@ -83,7 +83,7 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
     finally{setLoading(false);}
   };
 
-  const price     = stats?.currentPrice ?? 19;
+  const price     = stats?.currentPrice ?? 29;
   const remaining = stats?.foundingRemaining ?? 25;
   const tier      = stats?.currentTier ?? 'founding';
   const filled    = Math.max(0, 100 - remaining);
