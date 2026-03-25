@@ -631,7 +631,7 @@ function DetailPanel({sel,isPro,alerts,histData,onClose,onUpgrade,onToggleAlert}
           style={{width:"100%",maxWidth:260,padding:"12px",background:"#00ff88",border:"none",borderRadius:10,fontWeight:800,fontSize:13,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace"}}>
           ⚡ Unlock — $29/mo Early Access →
         </button>
-        <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>First 100 users · Cancel anytime · Secure via Lemon Squeezy</div>
+        <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>First 100 users · Cancel anytime · Secure via Paddle</div>
       </div>
     </div>
   );
