@@ -14,5 +14,3 @@
     }
   ]
 }
-
-{ "crons": [ {"path": "/api/cron/record-odds", "schedule": "*/5 * * * *"} ] }
