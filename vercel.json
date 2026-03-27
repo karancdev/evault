@@ -1,1 +1,15 @@
-{\n  "rewrites": [\n    { "source": "/api/(.*)", "destination": "/api/$1" }\n  ],\n  "crons": [\n    {\n      "path": "/api/cron-ev",\n      "schedule": "0 * * * *"\n    },\n    {\n      "path": "/api/cron/record-odds",\n      "schedule": "*/5 * * * *"\n    }\n  ]\n}
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron-ev",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/record-odds",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}
