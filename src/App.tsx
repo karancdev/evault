@@ -31,13 +31,17 @@ function sig(ev:number){
   return          {label:"BELOW EV",   c:"#ff3860",bg:"rgba(255,56,96,.12)", bd:"rgba(255,56,96,.28)"};
 }
 
+// UPGRADED DECISION ENGINE: Now respects Live Odds Buckets
 function dec(pack:Pack){
-  const bb=pack.buybackEv,ev=pack.evRatio;
-  if(bb>=1.2)return{action:"🔥 STRONG BUY",c:"#00ff88",bg:"rgba(0,255,135,.1)",reason:`Buyback EV ${(bb*100).toFixed(0)}% — you statistically profit after ALL fees`};
-  if(bb>=1.0)return{action:"✅ BUY",c:"#00ff88",bg:"rgba(0,255,135,.08)",reason:`Real cash expected to exceed pack price after all fees`};
-  if(ev>=1.0)return{action:"⚡ CONSIDER",c:"#ffd166",bg:"rgba(255,209,102,.08)",reason:`FMV positive but buyback is negative — only pull if keeping the card`};
-  if(ev>=0.9)return{action:"🕐 WAIT",c:"#a0a8c0",bg:"rgba(160,168,192,.06)",reason:`Near breakeven — wait for better conditions`};
-  return          {action:"❌ SKIP",c:"#ff3860",bg:"rgba(255,56,96,.07)",reason:`House has the edge. EV and buyback both below 1x right now`};
+  const bb=pack.buybackEv, ev=pack.evRatio, dep=pack.depleting, rest=pack.isRestocked;
+  
+  if(rest && bb>=1.0) return{action:"🔥 FRESH RESTOCK",c:"#00ff88",bg:"rgba(0,255,135,.1)",reason:`Chase cards just added. Buyback EV ${(bb*100).toFixed(0)}%. Best window to pull.`};
+  if(dep) return{action:"⚠️ DEPLETING — WAIT",c:"#ff6432",bg:"rgba(255,100,50,.1)",reason:`Top cards are gone. Do not pull into a depleted pool.`};
+  if(bb>=1.35)return{action:"🔥 STRONG BUY",c:"#00ff88",bg:"rgba(0,255,135,.1)",reason:`Buyback EV ${(bb*100).toFixed(0)}% — you statistically profit after ALL fees`};
+  if(bb>=1.1)return{action:"✅ BUY",c:"#00ff88",bg:"rgba(0,255,135,.08)",reason:`Real cash expected to exceed pack price after all fees`};
+  if(bb>=0.95)return{action:"⚡ CONSIDER",c:"#ffd166",bg:"rgba(255,209,102,.08)",reason:`FMV positive but buyback is near breakeven — expect variance`};
+  if(ev>=1.0)return{action:"🕐 WAIT",c:"#a0a8c0",bg:"rgba(160,168,192,.06)",reason:`FMV positive but buyback is negative. Wait for restock.`};
+  return          {action:"❌ SKIP",c:"#ff3860",bg:"rgba(255,56,96,.07)",reason:`Negative expected value. Buyback and EV below 1x.`};
 }
 
 function evc(ev:number){return ev>=1.3?"#00ff88":ev>=1.0?"#4fd8a0":ev>=0.9?"#ffd166":"#ff3860";}
@@ -90,7 +94,6 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
   const pct       = Math.round((filled/100)*100);
   const isFounding= tier==='early';
 
-  // Tier labels & next price
   const tierMap:{[k:string]:{label:string;next:string;nextPrice:number}} = {
     early:    {label:"EARLY ACCESS",  next:"Growth ($49/mo)",    nextPrice:49},
     growth:   {label:"GROWTH",        next:"Standard ($99/mo)",  nextPrice:99},
@@ -215,7 +218,6 @@ function useEvHistory(){
       }catch{}
     };
     load();
-    // Refresh every 2 minutes
     const t=setInterval(load,120_000);
     return()=>clearInterval(t);
   },[]);
@@ -253,7 +255,6 @@ function EVChart({pack,histData}:{pack:Pack;histData:HistData}){
   const W=290,H=88;
 
   if(!hist||hist.length<2){
-    // Skeleton loader
     return(<svg width={W} height={H} style={{display:"block"}}>
       <rect width={W} height={H} fill="none"/>
       <text x={W/2} y={H/2} textAnchor="middle" fontSize="9" fill="#1e3a50" fontFamily="monospace">
@@ -263,7 +264,6 @@ function EVChart({pack,histData}:{pack:Pack;histData:HistData}){
     </svg>);
   }
 
-  // Downsample to max 60 points for performance
   const step=Math.max(1,Math.floor(hist.length/60));
   const pts=hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
   const mn=Math.min(...pts)*0.97,mx=Math.max(...pts)*1.03,rng=mx-mn||0.1;
@@ -272,7 +272,6 @@ function EVChart({pack,histData}:{pack:Pack;histData:HistData}){
   const path=pts.map((v,i)=>`${i===0?"M":"L"}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(" ");
   const by=ty(1.0);
 
-  // Time labels
   const firstT=new Date(hist[0].t);
   const lastT=new Date(hist[hist.length-1].t);
   const fmt=(d:Date)=>d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
@@ -381,36 +380,6 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .b-btn{padding:6px 16px;border:1px solid rgba(255,255,255,.08);border-radius:20px;font-size:11px;cursor:pointer;background:transparent;color:rgba(255,255,255,.4);font-family:'Space Mono',monospace;transition:all .15s;font-weight:700}
 .b-btn:hover{border-color:rgba(255,255,255,.2);color:rgba(255,255,255,.75)}
 .b-btn.on{border-color:rgba(0,255,136,.35);color:#00ff88;background:rgba(0,255,136,.07)}
-
-/* TOGGLE */
-.toggle-wrap{display:flex;align-items:center;gap:10px;cursor:pointer}
-.toggle{width:42px;height:24px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.3);position:relative;transition:all .2s;flex-shrink:0}
-.toggle.on{background:rgba(0,255,136,.15);border-color:rgba(0,255,136,.4)}
-.toggle::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.2);transition:all .2s}
-.toggle.on::after{left:21px;background:#00ff88}
-.toggle.yellow.on{background:rgba(255,209,102,.15);border-color:rgba(255,209,102,.4)}
-.toggle.yellow.on::after{background:#ffd166}
-.toggle.red.on{background:rgba(255,56,96,.15);border-color:rgba(255,56,96,.4)}
-.toggle.red.on::after{background:#ff3860}
-
-/* ALERT CARDS */
-.atype-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:14px 16px;cursor:pointer;transition:all .15s;background:#0d1220}
-.atype-card:hover{border-color:rgba(255,255,255,.15)}
-.atype-card.on-green{border-color:rgba(0,255,136,.3);background:rgba(0,255,136,.04)}
-.atype-card.on-blue{border-color:rgba(79,143,255,.3);background:rgba(79,143,255,.04)}
-.atype-card.on-red{border-color:rgba(255,56,96,.3);background:rgba(255,56,96,.04)}
-.atype-card.on-yellow{border-color:rgba(255,209,102,.3);background:rgba(255,209,102,.04)}
-
-/* NOTIF BOX */
-.perm-box{border-radius:12px;padding:20px;text-align:center}
-.perm-btn{width:100%;padding:14px;border:none;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
-.perm-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
-.perm-btn:active{transform:none}
-
-/* WATCH LIST */
-.watch-pack{border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:all .15s;background:#0d1220}
-.watch-pack:hover{border-color:rgba(255,255,255,.15);background:#111827}
-.watch-pack.on{border-color:rgba(255,209,102,.35);background:rgba(255,209,102,.04)}
 
 /* TOAST */
 .toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
@@ -685,14 +654,16 @@ function DetailPanel({sel,isPro,alerts,histData,onClose,onUpgrade,onToggleAlert}
           </div>
           <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd,alignSelf:"flex-start" as const}}>{sg.label}</span>
         </div>
-        {(p.highValuePct!=null||p.oddsEv!=null)&&(
+
+        {/* ── UPGRADED POOL HEALTH SECTION ── */}
+        {(p.highValuePct!=null||p.oddsConfidence!=null)&&(
           <div className="dp-sec">
             <span className="dp-lbl">🎯 POOL HEALTH</span>
             <div className="dp-2">
-              <div className="dp-tile" style={{borderColor:(p.highValuePct??0)>5?"rgba(0,255,136,.2)":"rgba(255,100,50,.2)"}}>
+              <div className="dp-tile" style={{borderColor:(p.highValuePct??0)>5?"rgba(0,255,136,.2)":p.depleting?"rgba(255,100,50,.4)":"rgba(255,100,50,.2)"}}>
                 <span className="dp-tl">$50+ BUCKET</span>
                 <div className="dp-tv" style={{color:(p.highValuePct??0)>5?"#00ff88":"#ff6432"}}>{p.highValuePct!=null?`${p.highValuePct.toFixed(1)}%`:"—"}</div>
-                <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginTop:3,...M}}>{p.depleting?"↓ Depleting":"Stable"}</div>
+                <div style={{fontSize:8,color:p.depleting?"#ff6432":"rgba(255,255,255,.3)",marginTop:3,fontWeight:p.depleting?700:400,...M}}>{p.depleting?"↓ Depleting":"Stable"}</div>
               </div>
               <div className="dp-tile">
                 <span className="dp-tl">EV SOURCE</span>
@@ -736,9 +707,9 @@ function BestPackCard({pack}:{pack:Pack}){
         <div style={{fontSize:7,color:"#00ff88",letterSpacing:1.5,...M,fontWeight:700,marginBottom:3}}>BEST VALUE RIGHT NOW</div>
         <div style={{fontWeight:800,fontSize:13,color:"#fff",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,marginBottom:5}}>{pack.name}</div>
         <div style={{display:"flex",gap:14}}>
-          {([["EV",$x(pack.evRatio),"#00ff88"],["CAL. EV",$f(pack.calEv??0),"#00ff88"],["BUYBACK",$x(pack.buybackEv),pack.buybackEv>=1?"#00ff88":"#ff3860"]] as [string,string,string][]).map(([l,v,c])=>(
+          {([["EV",$x(pack.evRatio),"#00ff88"],["WIN RATE",$p(pack.winRate),pack.winRate>=.5?"#00ff88":"#ffd166"],["BUYBACK",$x(pack.buybackEv),pack.buybackEv>=1?"#00ff88":"#ff3860"]] as [string,string,string][]).map(([l,v,c])=>
             <div key={l}><div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M}}>{l}</div><div style={{fontWeight:800,fontSize:13,color:c,...M}}>{v}</div></div>
-          ))}
+          )}
         </div>
       </div>
       <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd,alignSelf:"flex-start" as const}}>{sg.label}</span>
@@ -777,7 +748,6 @@ function Dashboard(){
     const id=++toastId.current;
     const key=msg.slice(0,30); // dedup key
     setToasts(t=>{
-      // Replace existing toast with same message, or keep max 2
       const without=t.filter(x=>x.msg.slice(0,30)!==key);
       return [...without.slice(-1),{id,msg,type}];
     });
@@ -785,8 +755,6 @@ function Dashboard(){
   const removeToast=(id:number)=>setToasts(t=>t.filter(x=>x.id!==id));
 
   // Register service worker + auto-sync subscription to Supabase on every load
-  // This fixes the "notifications off after reopening" issue —
-  // the browser keeps the subscription but Supabase may have lost it (DB wipe, etc.)
   useEffect(()=>{
     if(swRegistered.current) return;
     swRegistered.current=true;
@@ -807,7 +775,6 @@ function Dashboard(){
         }
 
         if(!keyMatch){
-          // VAPID key changed — unsubscribe and re-subscribe
           await existingSub.unsubscribe();
           try{
             const newSub=await reg.pushManager.subscribe({
@@ -825,13 +792,9 @@ function Dashboard(){
           return;
         }
 
-        // Key matches — update state
         setPushSub(existingSub);
         setIsSubscribed(true);
 
-        // ALWAYS re-save to Supabase silently on every page load
-        // Fixes: subscription lost from DB (wipe/clear), new device, etc.
-        // We don't override packIds here — the API upserts so existing pack selections are preserved
         const p256dh=btoa(String.fromCharCode(...new Uint8Array(existingSub.getKey("p256dh")!)));
         const auth=btoa(String.fromCharCode(...new Uint8Array(existingSub.getKey("auth")!)));
         fetch("/api/subscribe-refresh",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -841,11 +804,9 @@ function Dashboard(){
     }).catch(()=>{});
   },[]);
 
-  // Guard against multiple simultaneous calls
   const enablingRef = useRef(false);
 
   const enableNotifications=useCallback(async():Promise<boolean>=>{
-    // Prevent multiple simultaneous calls (causes the toast spam)
     if(enablingRef.current) return false;
     if(!("serviceWorker" in navigator)||!("Notification" in window)){
       addToast("Your browser doesn't support push notifications","err");
@@ -853,7 +814,6 @@ function Dashboard(){
     }
     enablingRef.current=true;
     try{
-      // ⚠️ requestPermission MUST be first — no setState before this
       const perm=await Notification.requestPermission();
       if(perm==="denied"){
         setSwStatus("denied");
@@ -876,7 +836,6 @@ function Dashboard(){
       addToast("✅ Notifications enabled!","ok");
       return true;
     }catch(e:any){
-      // Only show one toast, not multiple
       addToast("Setup failed — try refreshing the page","err");
       return false;
     }finally{
@@ -884,7 +843,6 @@ function Dashboard(){
     }
   },[]);
 
-  // Save subscription to Supabase
   const saveSubscription=useCallback(async(sub:PushSubscription,packIds:string[],type:string)=>{
     try{
       const p256dh=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("p256dh")!)));
@@ -900,15 +858,12 @@ function Dashboard(){
     }catch{}
   },[]);
 
-  // Bell on card — toggle this specific pack alert
   const toggleDebounce=useRef<Record<string,number>>({});
   const toggleAlert=useCallback(async(packId:string)=>{
-    // Debounce: ignore clicks within 800ms of last click on same pack
     const now=Date.now();
     if(toggleDebounce.current[packId]&&now-toggleDebounce.current[packId]<800) return;
     toggleDebounce.current[packId]=now;
     if(swStatus!=="granted"||!pushSub){
-      // Not set up — open panel so user can enable
       setAlertsOpen(true);
       addToast("Enable notifications first — click the button in the panel","warn");
       return;
@@ -916,12 +871,9 @@ function Dashboard(){
     const next=new Set(alerts);
     next.has(packId)?next.delete(packId):next.add(packId);
     setAlerts(next);
-    const packName=data?.packs.find(p=>p.id===packId)?.name??"pack";
-    // Bell toggle is silent — no toast popup covering cards
     await saveSubscription(pushSub,Array.from(next),'all');
-  },[alerts,swStatus,pushSub,data,saveSubscription]);
+  },[alerts,swStatus,pushSub,saveSubscription]);
 
-  // Handle checkout success redirect
   useEffect(()=>{
     const params = new URLSearchParams(window.location.search);
     if(params.get('checkout')==='success'){
@@ -930,7 +882,6 @@ function Dashboard(){
     }
   },[]);
 
-  // Handle checkout success/cancel redirect
   useEffect(()=>{
     const p=new URLSearchParams(window.location.search);
     if(p.get('checkout')==='success'){
@@ -952,10 +903,8 @@ function Dashboard(){
   const cats=data?["all",...Array.from(new Set(data.packs.map(p=>p.category)))] :["all"];
   const catLabel=(c:string)=>{
     if(c==="all") return "All";
-    // Use categoryTitle from pack if available
     const pack=data?.packs.find(p=>p.category===c);
     if(pack?.categoryTitle) return pack.categoryTitle;
-    // Fallback mapping
     const m:Record<string,string>={pkmn:"Pokémon",magic_the_gathering:"Magic",limited_drop:"Limited",sports:"Sports",comics:"Comics",onepiece:"One Piece",wildcard:"Wildcard",watches:"Watches"};
     return m[c]??c.charAt(0).toUpperCase()+c.slice(1);
   };
@@ -963,7 +912,6 @@ function Dashboard(){
   const rows:Pack[]=data?[...data.packs].filter(p=>tab==="all"||p.category===tab).filter(p=>flt==="pos"?p.evRatio>=1:flt==="neg"?p.evRatio<1:true).sort((a,b)=>sort==="ev"?b.evRatio-a.evRatio:sort==="bb"?b.buybackEv-a.buybackEv:sort==="decision"?decScore(b)-decScore(a):sort==="wr"?b.winRate-a.winRate:a.price-b.price):[];
   const best=data?.packs[0];
   const budgetPacks=(b:number)=>data?.packs.filter(p=>p.price<=b).sort((a,c)=>decScore(c)-decScore(a)).slice(0,3)??[];
-  const alertCount=alerts.size;
 
   return(
     <div style={{display:"flex",flexDirection:"column",height:"100vh",background:"#060608",color:"#e8edf5"}}>
@@ -1310,12 +1258,12 @@ function Dashboard(){
                       </div>
                     </div>
                     <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:10}}>
-                      {[["EV RATIO",$x(top.evRatio),top.evRatio>=1?"#00ff88":"#ff3860"],["BUYBACK EV",$x(top.buybackEv),top.buybackEv>=1?"#00ff88":"#ff3860"],["CASH OUT",$f(safeN(top.calEv??top.avgFmv)*0.846),top.buybackEv>=1?"#00ff88":"#ff3860"],["WIN RATE",$p(top.winRate),top.winRate>=.5?"#00ff88":"#3a5068"]].map(([l,v,c])=>(
+                      {[["EV RATIO",$x(top.evRatio),top.evRatio>=1?"#00ff88":"#ff3860"],["BUYBACK EV",$x(top.buybackEv),top.buybackEv>=1?"#00ff88":"#ff3860"],["CASH OUT",$f(safeN(top.calEv??top.avgFmv)*0.846),top.buybackEv>=1?"#00ff88":"#ff3860"],["WIN RATE",$p(top.winRate),top.winRate>=.5?"#00ff88":"#3a5068"]].map(([l,v,c])=>
                         <div key={l as string} style={{background:"#060608",borderRadius:7,padding:"8px 10px",border:"1px solid rgba(255,255,255,.07)"}}>
                           <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M,marginBottom:3}}>{l}</div>
                           <div style={{fontWeight:800,fontSize:16,color:c as string,...M}}>{v}</div>
                         </div>
-                      ))}
+                      )}
                     </div>
                     <div style={{fontSize:11,color:d.c,background:d.bg,border:`1px solid ${d.c}44`,borderRadius:7,padding:"7px 10px",marginBottom:recs.length>1?10:0}}>
                       <strong>Why:</strong> {d.reason}
@@ -1417,9 +1365,8 @@ function AppRouter(){
     }
   }, []);
 
-  // Once signed in, always go to app
   useEffect(() => {
-    if(isSignedIn && showApp) return; // already going to app
+    if(isSignedIn && showApp) return; 
     if(isSignedIn) setShowApp(true);
   }, [isSignedIn]);
 
@@ -1429,7 +1376,6 @@ function AppRouter(){
     </div>
   );
 
-  // Show landing page — but "enter app" requires sign in
   if(!showApp) return(
     <LandingPage onEnterApp={()=>{
       if(isSignedIn) setShowApp(true);
@@ -1437,10 +1383,8 @@ function AppRouter(){
     }}/>
   );
 
-  // Signed in → dashboard
   if(isSignedIn) return <Dashboard/>;
 
-  // Not signed in but tried to access app → force sign in
   return(
     <div style={{height:"100vh",background:"#030810",display:"flex",flexDirection:"column" as const,alignItems:"center",justifyContent:"center",gap:20,fontFamily:"'Space Mono',monospace"}}>
       <div style={{fontSize:28,fontWeight:800,color:"#fff",fontFamily:"Syne,sans-serif"}}>Sign in to continue</div>
