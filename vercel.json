@@ -8,7 +8,7 @@
   "crons": [
     {
       "path": "/api/cron/record-odds",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
