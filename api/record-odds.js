@@ -12,39 +12,28 @@ export default async function handler(req, res) {
   }
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+  const toInsert = [];
   
-  // Stealth Mobile Headers - To Courtyard, you now look like an iPhone
   const HEADERS = {
     'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-    'Accept': 'application/json, text/plain, */*',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Origin': 'https://courtyard.io',
-    'Referer': 'https://courtyard.io/'
+    'Accept': 'application/json',
+    'Referer': 'https://courtyard.io/',
   };
 
   try {
+    // 1. Get the list of all packs
     const vmR = await fetch('https://api.courtyard.io/vending-machines', { headers: HEADERS });
+    if (!vmR.ok) throw new Error("Blocked at Main List");
     
-    // Check if we got an HTML error page instead of JSON
-    const contentType = vmR.headers.get("content-type");
-    if (!vmR.ok || !contentType || !contentType.includes("application/json")) {
-      const errorText = await vmR.text();
-      console.error("Courtyard Blocked the Request:", errorText.slice(0, 100));
-      return res.status(403).json({ error: "Access Denied by Courtyard. Try again in 15 mins." });
-    }
-
     const vmJ = await vmR.json();
     const vms = vmJ.vendingMachines ?? [];
-    const toInsert = [];
-
-    // Process packs in small parallel batches to avoid 'DDoS' detection
-    // We only do the first 30 packs to stay safely under Vercel's 10s timeout
-    const activePacks = vms.slice(0, 30); 
-
-    await Promise.all(activePacks.map(async (vm) => {
+    
+    // 2. Scan them ONE BY ONE (Sequential)
+    // We limit to 35 packs to stay under Vercel's 10-second timeout
+    for (const vm of vms.slice(0, 35)) {
       try {
         const r = await fetch(`https://api.courtyard.io/vending-machine/${vm.id}`, { headers: HEADERS });
-        if (!r.ok) return;
+        if (!r.ok) continue; // Skip if this specific pack is blocked
         
         const detail = await r.json();
         const oddsData = detail.odds ?? detail.buckets ?? [];
@@ -70,14 +59,26 @@ export default async function handler(req, res) {
           expected_value: parseFloat(detail.average_item_value || '0'),
           recorded_at: new Date().toISOString()
         });
-      } catch (e) { /* skip failed packs */ }
-    }));
 
-    if (toInsert.length > 0) {
-      await supabase.from('pack_odds_history').insert(toInsert);
+        // The Secret Sauce: Wait 150ms before the next pack to avoid detection
+        await new Promise(resolve => setTimeout(resolve, 150));
+
+      } catch (e) {
+        console.error(`Pack ${vm.id} failed`);
+      }
     }
 
-    return res.status(200).json({ success: true, count: toInsert.length });
+    // 3. Save to Supabase
+    if (toInsert.length > 0) {
+      const { error } = await supabase.from('pack_odds_history').insert(toInsert);
+      if (error) throw error;
+    }
+
+    return res.status(200).json({ 
+      success: true, 
+      count: toInsert.length,
+      status: toInsert.length > 0 ? "DATA_SAVED" : "ALL_PACKS_BLOCKED"
+    });
 
   } catch (err) {
     return res.status(500).json({ error: err.message });
