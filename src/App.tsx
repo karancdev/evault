@@ -83,7 +83,7 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
     finally{setLoading(false);}
   };
 
-  const price     = stats?.currentPrice ?? 29;
+  const price     = stats?.currentPrice ?? 19;
   const remaining = stats?.foundingRemaining ?? 25;
   const tier      = stats?.currentTier ?? 'founding';
   const filled    = Math.max(0, 100 - remaining);
@@ -685,6 +685,25 @@ function DetailPanel({sel,isPro,alerts,histData,onClose,onUpgrade,onToggleAlert}
           </div>
           <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd,alignSelf:"flex-start" as const}}>{sg.label}</span>
         </div>
+        {(p.highValuePct!=null||p.oddsEv!=null)&&(
+          <div className="dp-sec">
+            <span className="dp-lbl">🎯 POOL HEALTH</span>
+            <div className="dp-2">
+              <div className="dp-tile" style={{borderColor:(p.highValuePct??0)>5?"rgba(0,255,136,.2)":"rgba(255,100,50,.2)"}}>
+                <span className="dp-tl">$50+ BUCKET</span>
+                <div className="dp-tv" style={{color:(p.highValuePct??0)>5?"#00ff88":"#ff6432"}}>{p.highValuePct!=null?`${p.highValuePct.toFixed(1)}%`:"—"}</div>
+                <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginTop:3,...M}}>{p.depleting?"↓ Depleting":"Stable"}</div>
+              </div>
+              <div className="dp-tile">
+                <span className="dp-tl">EV SOURCE</span>
+                <div className="dp-tv" style={{color:"rgba(255,255,255,.5)",fontSize:11}}>{p.oddsConfidence==="high"?"Live Odds":p.oddsConfidence==="medium"?"Pull Avg (10+)":"Limited Data"}</div>
+                <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginTop:3,...M}}>{p.oddsConfidence==="high"?"Most accurate":"Fewer samples"}</div>
+              </div>
+            </div>
+            {p.isRestocked&&<div style={{background:"rgba(0,255,136,.06)",border:"1px solid rgba(0,255,136,.2)",borderRadius:7,padding:"8px 10px",fontSize:11,color:"#00ff88"}}>🔥 Fresh restock — high-value cards just refreshed. Best time to pull.</div>}
+            {p.depleting&&<div style={{background:"rgba(255,100,50,.06)",border:"1px solid rgba(255,100,50,.2)",borderRadius:7,padding:"8px 10px",fontSize:11,color:"#ff6432"}}>⚠️ Pool depleting — $50+ bucket dropping. Consider waiting for restock.</div>}
+          </div>
+        )}
         <div className="dp-sec">
           <span className="dp-lbl">💡 FEE BREAKDOWN — EXCLUSIVE</span>
           <table className="fee-t"><tbody>
@@ -1154,8 +1173,11 @@ function Dashboard(){
                                 <span style={{display:"inline-block",width:5,height:5,borderRadius:"50%",background:catC,marginRight:3,verticalAlign:"middle"}}/>
                                 {pack.category} · #{idx+1}
                               </div>
-                              <div style={{fontWeight:800,fontSize:14,color:"#fff",lineHeight:1.2,marginBottom:2}}>{pack.name}</div>
-                              <div style={{fontSize:10,color:"rgba(255,255,255,.3)"}}>${pack.price}.00 · {pack.pullCount??pack.totalPulls??0} pulls</div>
+                              <div style={{fontWeight:800,fontSize:14,color:"#fff",lineHeight:1.2,marginBottom:2}}>{pack.name}
+                                {pack.isRestocked&&<span style={{fontSize:7,background:"rgba(0,255,136,.15)",color:"#00ff88",border:"1px solid rgba(0,255,136,.3)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M}}>🔥 RESTOCKED</span>}
+                                {pack.depleting&&<span style={{fontSize:7,background:"rgba(255,100,50,.12)",color:"#ff6432",border:"1px solid rgba(255,100,50,.25)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M}}>⚠️ DEPLETING</span>}
+                              </div>
+                              <div style={{fontSize:10,color:"rgba(255,255,255,.3)"}}>${pack.price}.00 · {pack.pullCount??pack.totalPulls??0} pulls{pack.highValuePct!=null&&<span style={{color:"rgba(255,255,255,.2)",marginLeft:5,fontSize:8}}> · $50+:{pack.highValuePct.toFixed(0)}%</span>}</div>
                             </div>
                             <button className={`bell${hasAlert?" on":""}`}
                               onClick={(e)=>{e.stopPropagation();isPro?toggleAlert(pack.id):setShowUpgrade(true);}}
