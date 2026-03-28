@@ -31,13 +31,24 @@ function sig(ev:number){
   return          {label:"BELOW EV",   c:"#ff3860",bg:"rgba(255,56,96,.12)", bd:"rgba(255,56,96,.28)"};
 }
 
-// UPGRADED DECISION ENGINE: Now respects Live Odds Buckets
+// UPGRADED DECISION ENGINE: Now respects Live Odds Buckets + "Prove It" Rule
 function dec(pack:Pack){
   const bb=pack.buybackEv, ev=pack.evRatio, dep=pack.depleting, rest=pack.isRestocked;
-  
+  const pullCount = pack.pullCount ?? pack.totalPulls ?? 0;
+
+  // 🛑 THE PROVE IT RULE: If we have almost no data, refuse to hype it.
+  if (pullCount < 5) {
+    return {
+      action: "⏳ GATHERING DATA",
+      c: "#4f8fff",
+      bg: "rgba(79,143,255,.1)",
+      reason: `Courtyard claims an EV of ${ev.toFixed(2)}x, but we need real pulls to verify. Do not buy blindly.`
+    };
+  }
+
   if(rest && bb>=1.0) return{action:"🔥 FRESH RESTOCK",c:"#00ff88",bg:"rgba(0,255,135,.1)",reason:`Chase cards just added. Buyback EV ${(bb*100).toFixed(0)}%. Best window to pull.`};
   if(dep) return{action:"⚠️ DEPLETING — WAIT",c:"#ff6432",bg:"rgba(255,100,50,.1)",reason:`Top cards are gone. Do not pull into a depleted pool.`};
-  if(bb>=1.35)return{action:"🔥 STRONG BUY",c:"#00ff88",bg:"rgba(0,255,135,.1)",reason:`Buyback EV ${(bb*100).toFixed(0)}% — you statistically profit after ALL fees`};
+  if(bb>=1.35)return{action:"🔥 STRONG BUY",c:"#00ff88",bg:"rgba(0,255,135,.1)",reason:`Buyback EV ${bb.toFixed(2)}x — profit ${((bb-1)*100).toFixed(0)}% after all fees`};
   if(bb>=1.1)return{action:"✅ BUY",c:"#00ff88",bg:"rgba(0,255,135,.08)",reason:`Real cash expected to exceed pack price after all fees`};
   if(bb>=0.95)return{action:"⚡ CONSIDER",c:"#ffd166",bg:"rgba(255,209,102,.08)",reason:`FMV positive but buyback is near breakeven — expect variance`};
   if(ev>=1.0)return{action:"🕐 WAIT",c:"#a0a8c0",bg:"rgba(160,168,192,.06)",reason:`FMV positive but buyback is negative. Wait for restock.`};
@@ -908,7 +919,14 @@ function Dashboard(){
     const m:Record<string,string>={pkmn:"Pokémon",magic_the_gathering:"Magic",limited_drop:"Limited",sports:"Sports",comics:"Comics",onepiece:"One Piece",wildcard:"Wildcard",watches:"Watches"};
     return m[c]??c.charAt(0).toUpperCase()+c.slice(1);
   };
-  const decScore=(p:Pack)=>{const d=dec(p);return d.action.includes("STRONG")?6:d.action.includes("✅")?5:d.action.includes("⚡")?4:d.action.includes("MAYBE")?3:d.action.includes("WAIT")?2:1;};
+  
+  // UPGRADED SORTING: Send "GATHERING DATA" to the bottom
+  const decScore=(p:Pack)=>{
+    const d=dec(p);
+    if(d.action.includes("GATHERING")) return 0;
+    return d.action.includes("STRONG")?6:d.action.includes("✅")?5:d.action.includes("⚡")?4:d.action.includes("MAYBE")?3:d.action.includes("WAIT")?2:1;
+  };
+  
   const rows:Pack[]=data?[...data.packs].filter(p=>tab==="all"||p.category===tab).filter(p=>flt==="pos"?p.evRatio>=1:flt==="neg"?p.evRatio<1:true).sort((a,b)=>sort==="ev"?b.evRatio-a.evRatio:sort==="bb"?b.buybackEv-a.buybackEv:sort==="decision"?decScore(b)-decScore(a):sort==="wr"?b.winRate-a.winRate:a.price-b.price):[];
   const best=data?.packs[0];
   const budgetPacks=(b:number)=>data?.packs.filter(p=>p.price<=b).sort((a,c)=>decScore(c)-decScore(a)).slice(0,3)??[];
@@ -1098,7 +1116,7 @@ function Dashboard(){
                 ))}
               </div>
 
-              {/* PACK GRID */}
+              {/* UPGRADED PACK GRID */}
               <div style={{flex:1,overflowY:"auto"}}>
                 <div className="pack-grid">
                   {rows.map((pack,idx)=>{
@@ -1107,6 +1125,9 @@ function Dashboard(){
                     const evColor2=evc(pack.evRatio);
                     const bbC=pack.buybackEv>=1?"#00ff88":"#ff3860";
                     const isSel=sel?.id===pack.id,hasAlert=alerts.has(pack.id);
+                    const conf = pack.confidence || "LOW";
+                    const confC = conf==="HIGH"?"#00ff88":conf==="MEDIUM"?"#ffd166":"#ff3860";
+
                     return(
                       <div key={pack.id} className={`pcard fi${isSel?" sel":""}`} onClick={()=>setSel(isSel?null:pack)}>
                         <div className="pcard-stripe" style={{background:evColor2}}/>
@@ -1122,10 +1143,17 @@ function Dashboard(){
                                 {pack.category} · #{idx+1}
                               </div>
                               <div style={{fontWeight:800,fontSize:14,color:"#fff",lineHeight:1.2,marginBottom:2}}>{pack.name}
-                                {pack.isRestocked&&<span style={{fontSize:7,background:"rgba(0,255,136,.15)",color:"#00ff88",border:"1px solid rgba(0,255,136,.3)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M}}>🔥 RESTOCKED</span>}
-                                {pack.depleting&&<span style={{fontSize:7,background:"rgba(255,100,50,.12)",color:"#ff6432",border:"1px solid rgba(255,100,50,.25)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M}}>⚠️ DEPLETING</span>}
+                                {pack.isRestocked&&<span style={{fontSize:7,background:"rgba(0,255,136,.15)",color:"#00ff88",border:"1px solid rgba(0,255,136,.3)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M,marginLeft:4}}>🔥 RESTOCKED</span>}
+                                {pack.depleting&&<span style={{fontSize:7,background:"rgba(255,100,50,.12)",color:"#ff6432",border:"1px solid rgba(255,100,50,.25)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M,marginLeft:4}}>⚠️ DEPLETING</span>}
                               </div>
-                              <div style={{fontSize:10,color:"rgba(255,255,255,.3)"}}>${pack.price}.00 · {pack.pullCount??pack.totalPulls??0} pulls{pack.highValuePct!=null&&<span style={{color:"rgba(255,255,255,.2)",marginLeft:5,fontSize:8}}> · $50+:{pack.highValuePct.toFixed(0)}%</span>}</div>
+                              
+                              {/* UPGRADED: Confidence Badge and Data Row */}
+                              <div style={{fontSize:10,color:"rgba(255,255,255,.3)", display:"flex", alignItems:"center", gap: 6, flexWrap:"wrap" as const}}>
+                                <span>${pack.price}.00 · {pack.pullCount??pack.totalPulls??0} pulls</span>
+                                <span style={{color:confC, border:`1px solid ${confC}44`, background:`${confC}15`, padding:"1px 4px", borderRadius:4, fontSize:7, fontWeight:700, ...M}}>{conf} DATA</span>
+                                {pack.highValuePct!=null&&<span style={{color:"rgba(255,255,255,.2)",fontSize:8}}>· $50+:{pack.highValuePct.toFixed(0)}%</span>}
+                              </div>
+
                             </div>
                             <button className={`bell${hasAlert?" on":""}`}
                               onClick={(e)=>{e.stopPropagation();isPro?toggleAlert(pack.id):setShowUpgrade(true);}}
@@ -1182,13 +1210,15 @@ function Dashboard(){
                               </a>
                             </div>
                           </div>
+                          
+                          {/* UPGRADED: Full readable reason for Pro Users */}
                           {isPro?(
-                            <div style={{background:d.bg,border:`1px solid ${d.c}33`,borderRadius:6,padding:"6px 8px",display:"flex",alignItems:"center",gap:8}}>
-                              <span style={{fontWeight:800,fontSize:11,color:d.c,...M,flexShrink:0,whiteSpace:"nowrap" as const}}>{d.action}</span>
-                              <span style={{fontSize:9,color:d.c,opacity:.8,lineHeight:1.3}}>{d.reason.slice(0,52)}{d.reason.length>52?"…":""}</span>
+                            <div style={{background:d.bg,border:`1px solid ${d.c}33`,borderRadius:6,padding:"8px 10px",display:"flex",flexDirection:"column",gap:4,marginTop:6}}>
+                              <span style={{fontWeight:800,fontSize:11,color:d.c,...M}}>{d.action}</span>
+                              <span style={{fontSize:9,color:d.c,opacity:.8,lineHeight:1.4}}>{d.reason}</span>
                             </div>
                           ):(
-                            <div onClick={(e)=>{e.stopPropagation();setShowUpgrade(true);}} style={{background:"rgba(0,255,135,.04)",border:"1px solid rgba(0,255,135,.15)",borderRadius:6,padding:"6px 8px",display:"flex",alignItems:"center",gap:8,cursor:"pointer"}}>
+                            <div onClick={(e)=>{e.stopPropagation();setShowUpgrade(true);}} style={{background:"rgba(0,255,135,.04)",border:"1px solid rgba(0,255,135,.15)",borderRadius:6,padding:"6px 8px",display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:6}}>
                               <span style={{fontWeight:800,fontSize:11,color:"#00ff88",...M,flexShrink:0}}>⚡ UPGRADE</span>
                               <span style={{fontSize:9,color:"rgba(255,255,255,.3)",lineHeight:1.3}}>Unlock BUY/WAIT/SKIP signals + Buyback EV</span>
                             </div>
