@@ -415,11 +415,11 @@ function Toast({msg,type,onClose}:{msg:string;type:"ok"|"warn"|"err";onClose:()=
 
 // ─── ALERTS PAGE ─────────────────────────────────────────────────────────────
 function AlertPanel({
-  open, onClose, packs, alerts, onToggle, swStatus, onEnableNotifs, isSubscribed
+  open, onClose, packs, alerts, onToggle, swStatus, onEnableNotifs, onDisableNotifs, isSubscribed
 }:{
   open:boolean; onClose:()=>void; packs:Pack[]; alerts:Set<string>;
   onToggle:(id:string)=>void; swStatus:string;
-  onEnableNotifs:()=>Promise<boolean>; isSubscribed:boolean;
+  onEnableNotifs:()=>Promise<boolean>; onDisableNotifs:()=>void; isSubscribed:boolean;
 }){
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
 
@@ -440,10 +440,13 @@ function AlertPanel({
           {swStatus==="granted"&&isSubscribed?(
             <div style={{background:"rgba(0,255,135,.04)",border:"1px solid rgba(0,255,135,.18)",borderRadius:8,padding:"9px 12px",display:"flex",alignItems:"center",gap:9}}>
               <span className="ld" style={{width:6,height:6}}/>
-              <div>
+              <div style={{flex:1}}>
                 <div style={{fontWeight:700,fontSize:11,color:"#00ff88"}}>Notifications Active</div>
-                <div style={{fontSize:9,color:"rgba(255,255,255,.3)",marginTop:1}}>Server checks Courtyard every 60s · alerts fire even when browser is closed</div>
+                <div style={{fontSize:9,color:"rgba(255,255,255,.3)",marginTop:1}}>Server checks Courtyard every 60s</div>
               </div>
+              <button onClick={onDisableNotifs} style={{padding:"6px 10px", background:"rgba(255,56,96,.1)", border:"1px solid rgba(255,56,96,.3)", borderRadius:6, color:"#ff3860", fontSize:10, fontWeight:700, cursor:"pointer", ...M}}>
+                Pause All
+              </button>
             </div>
           ):swStatus==="denied"?(
             <div style={{background:"rgba(255,56,96,.05)",border:"1px solid rgba(255,56,96,.2)",borderRadius:8,padding:"10px 12px"}}>
@@ -556,7 +559,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
   return (
     <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
       
-      {/* Header Navigation */}
+      {/* Header Navigation (Always visible) */}
       <div style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
         <button onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>
           ← Back to All Packs
@@ -813,6 +816,20 @@ function Dashboard(){
     }finally{ enablingRef.current=false; }
   },[]);
 
+  const disableNotifications = useCallback(async () => {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await sub.unsubscribe();
+        setPushSub(null);
+        setIsSubscribed(false);
+        setSwStatus("unknown");
+        addToast("🔕 Notifications paused", "ok");
+      }
+    } catch(e) {}
+  }, []);
+
   const saveSubscription=useCallback(async(sub:PushSubscription,packIds:string[],type:string)=>{
     try{
       const p256dh=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("p256dh")!)));
@@ -881,7 +898,7 @@ function Dashboard(){
       <style>{CSS}</style>
       {showUpgrade&&<UpgradeModal onClose={()=>setShowUpgrade(false)}/>}
       <div className="toast-wrap">{toasts.map(t=><Toast key={t.id} msg={t.msg} type={t.type} onClose={()=>removeToast(t.id)}/>)}</div>
-      <AlertPanel open={alertsOpen} onClose={()=>setAlertsOpen(false)} packs={data?.packs??[]} alerts={alerts} onToggle={toggleAlert} swStatus={swStatus} onEnableNotifs={enableNotifications} isSubscribed={isSubscribed} />
+      <AlertPanel open={alertsOpen} onClose={()=>setAlertsOpen(false)} packs={data?.packs??[]} alerts={alerts} onToggle={toggleAlert} swStatus={swStatus} onEnableNotifs={enableNotifications} onDisableNotifs={disableNotifications} isSubscribed={isSubscribed} />
 
       {data&&data.recentPulls.length>0&&(
         <div className="ticker-wrap">
