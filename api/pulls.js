@@ -1,68 +1,113 @@
 import { createClient } from '@supabase/supabase-js';
 export const config = { runtime: 'nodejs' };
 
-// Same headers as before
-const H = { 'User-Agent': 'Mozilla/5.0...', 'Accept': 'application/json', 'Cy-Client-Id': 'f5608a42...' };
+const H = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36',
+  'Accept': 'application/json',
+  'Origin': 'https://courtyard.io',
+  'Referer': 'https://courtyard.io/',
+  'Cy-Client-Id': 'f5608a42-4a7c-4a47-b0a4-50ac0578fb7f'
+};
 
-// UI Config (Prices, Categories) - Keep these the same
-function price(id){ /* ... your price logic ... */ return 50; } 
+function price(id){if(id.includes('basic'))return 10;if(id.includes('starter'))return 25;if(id.includes('pro'))return 50;if(id.includes('ultra'))return 75;if(id.includes('master'))return 100;if(id.includes('platinum'))return 200;if(id.includes('diamond'))return 500;if(id.includes('legend'))return 500;if(id.includes('lucky'))return 50;if(id.includes('premier'))return 500;if(id.includes('comic-pro'))return 100;if(id.includes('bronze'))return 50;if(id.includes('silver'))return 100;if(id.includes('modern'))return 50;return 50;}
+function cat(id){if(id.startsWith('pkmn'))return'pkmn';if(id.startsWith('basketball'))return'basketball';if(id.startsWith('baseball'))return'baseball';if(id.startsWith('football'))return'football';if(id.startsWith('soccer'))return'soccer';if(id.startsWith('sports'))return'sports';if(id.startsWith('onepiece'))return'onepiece';if(id.startsWith('wildcard'))return'wildcard';if(id.includes('mtg')||id.includes('magic')||id.includes('modern')||id.includes('comic')||id.includes('bronze')||id.includes('silver')||id.includes('age'))return'magic_the_gathering';if(id.includes('watch'))return'watches';if(id.includes('lucky'))return'lucky';return'sports';}
+const CT={pkmn:'Pokémon',basketball:'Basketball',baseball:'Baseball',football:'Football',soccer:'Soccer',sports:'Sports',onepiece:'One Piece',wildcard:'Wildcard',magic_the_gathering:'Magic The Gathering',watches:'Watches',lucky:'Lucky'};
+const CC={pkmn:'#FFD700',basketball:'#FF6B35',baseball:'#4ECDC4',football:'#45B7D1',soccer:'#96CEB4',sports:'#FECA57',onepiece:'#FF6B6B',wildcard:'#A29BFE',magic_the_gathering:'#6C5CE7',watches:'#74B9FF',lucky:'#00CEC9'};
+const CO={pkmn:0,basketball:1,baseball:2,football:3,soccer:4,sports:5,onepiece:6,wildcard:7,magic_the_gathering:8,watches:9,lucky:10};
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'no-store'); // Turn off caching for this test!
+  res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=10');
 
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   try {
-    // 1. Fetch EVERYTHING from Supabase to get the full picture
-    const [oddsRes, pullsRes] = await Promise.all([
-      supabase.from('pack_odds_history').select('*').order('recorded_at', { ascending: false }).limit(50),
-      supabase.from('live_pulls').select('*').order('pulled_at', { ascending: false }).limit(1000) // Look back at 1000 cards!
+    // 1. Fetch from everywhere at once (Super Fast)
+    const [cyRes, oddsRes, pullsRes] = await Promise.all([
+      fetch('https://api.courtyard.io/index/query/recent-pulls?limit=50', { headers: H }),
+      supabase.from('pack_odds_history').select('*').order('recorded_at', { ascending: false }).limit(60),
+      supabase.from('live_pulls').select('*').order('pulled_at', { ascending: false }).limit(500)
     ]);
 
+    const cyJson = await cyRes.json();
+    const assets = cyJson.assets || cyJson.data?.assets || [];
     const baselineOdds = oddsRes.data || [];
     const historicalPulls = pullsRes.data || [];
 
-    const packs = baselineOdds.map(base => {
-      const slug = base.pack_slug;
+    const baseMap = {};
+    baselineOdds.forEach(b => { if(!baseMap[b.pack_slug]) baseMap[b.pack_slug] = b; });
+
+    // 2. Format the Live Feed so the UI doesn't crash (Images are back!)
+    const feed = assets.map(a => {
+      const imgPath = a.reveal_state?.sealed_pack_image || '';
+      const match = imgPath.match(/vending-machine\/([^\/]+)\//);
+      const slug = match ? match[1] : 'unknown';
+      return {
+        id: a.collectible_id,
+        buyer: 'Verified Pull',
+        packId: slug,
+        packPrice: price(slug),
+        fmv: parseFloat(a.fmv_estimate_usd || 0),
+        title: a.title,
+        image: a.cropped_image || a.image || '', 
+        txTime: a.tx_time
+      };
+    });
+
+    // 3. Math Engine using your 500-card history
+    const packs = Object.keys(baseMap).map(slug => {
+      const base = baseMap[slug];
       const p_price = price(slug);
       
-      // Filter pulls for THIS specific pack from your history
+      // Use Supabase history for the math so it's accurate
       const relevant = historicalPulls.filter(p => p.pack_slug === slug);
       const n = relevant.length;
       
-      // MATH: If we have no data, we don't trust the 4x EV. We pull it down.
       const b_ev = base.expected_value || 0;
-      let displayEv = b_ev;
+      let calibratedEv = b_ev;
 
       if (n > 5) {
-        const avgPull = relevant.reduce((s, p) => s + p.fmv_usd, 0) / n;
+        // Safe Calibration: Only jump if we have real history
+        const avgPull = relevant.reduce((s, p) => s + (p.fmv_usd || 0), 0) / n;
         const drift = b_ev - avgPull;
-        displayEv = b_ev + (drift * 0.3); // Adjust based on real history
+        const confidenceWeight = Math.min(1, n / 40); 
+        calibratedEv = b_ev + (drift * 0.2 * confidenceWeight);
       } else {
-        // SAFETY: If we have < 5 pulls, dampen the EV by 20% to prevent "fake hype"
-        displayEv = b_ev * 0.8; 
+        // Safety lock: if we have very little data, dampen the EV slightly so we don't hype it
+        calibratedEv = b_ev * 0.95; 
       }
 
+      const ratio = calibratedEv / p_price;
+      const c2 = cat(slug);
+
+      // 4. Return the exact structure your React app demands
       return {
         id: slug,
         name: slug.replace(/-/g, ' ').toUpperCase(),
+        category: c2,
+        categoryTitle: CT[c2] ?? c2,
+        categoryColor: CC[c2] ?? '#888',
+        categoryOrder: CO[c2] ?? 99,
         price: p_price,
-        evRatio: displayEv / p_price,
-        calEv: displayEv, // This will show a lower, safer number
-        winRate: base.win_rate_percent,
-        pullCount: n, // This should now show a real number (e.g., "12 pulls")
-        signal: (displayEv / p_price) > 1.1 ? { action: '✅ BUY', score: 5 } : { action: '🚫 SKIP', score: 2 }
+        evRatio: ratio,
+        calEv: calibratedEv, 
+        buybackEv: ratio * 0.85,
+        winRate: base.win_rate_percent || 0,
+        pullCount: n, // The "0 pulls" bug is gone!
+        hasData: true,
+        signal: ratio >= 1.2 ? { action: '🔥 BUY', score: 6 } : ratio >= 1.0 ? { action: '✅ GOOD', score: 4 } : { action: '🚫 SKIP', score: 2 }
       };
     });
 
     return res.status(200).json({
       success: true,
       packs: packs.sort((a, b) => b.evRatio - a.evRatio),
-      recentPulls: historicalPulls.slice(0, 30), // Show the feed from your DB
-      isLive: true,
-      engine: "Historian v1"
+      recentPulls: feed,
+      totalPacks: packs.length,
+      isLive: true
     });
 
-  } catch (err) { return res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 }
