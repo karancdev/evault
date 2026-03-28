@@ -31,7 +31,7 @@ function sig(ev:number){
   return          {label:"BELOW EV",   c:"#ff3860",bg:"rgba(255,56,96,.12)", bd:"rgba(255,56,96,.28)"};
 }
 
-// UPGRADED DECISION ENGINE: Includes the "Prove It" rule for < 5 pulls
+// UPGRADED DECISION ENGINE
 function dec(pack:any){
   const bb=pack.buybackEv, ev=pack.evRatio, dep=pack.depleting, rest=pack.isRestocked;
   const pullCount = pack.pullCount ?? pack.totalPulls ?? 0;
@@ -62,16 +62,6 @@ function urlBase64ToUint8Array(b64:string){
   return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
 }
 
-// ─── Pro features list ──────────────────────────────────────────────────────
-const PRO_FEATURES = [
-  {icon:"🔔", title:"Push Alerts",       desc:"Instant alerts when packs go +EV — even when browser is closed"},
-  {icon:"📈", title:"EV History Charts", desc:"Real TradingView-style charts — see exactly when EV shifted"},
-  {icon:"💰", title:"Budget Advisor",    desc:"Best pack for any budget, ranked by real cash after fees"},
-  {icon:"💡", title:"Fee Breakdown",     desc:"See the true cost with markup + every hidden fee exposed"},
-  {icon:"🎯", title:"Buyback EV",        desc:"Real cash you'd actually get — not just FMV"},
-  {icon:"⚡", title:"30s Updates",       desc:"Data refreshes every 30s vs 60s on free tier"},
-];
-
 // ─── Upgrade Modal ────────────────────────────────────────────────────────────
 function UpgradeModal({onClose}:{onClose:()=>void}){
   const {user} = useUser();
@@ -97,7 +87,7 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
     finally{setLoading(false);}
   };
 
-  const price     = stats?.currentPrice ?? 19;
+  const price     = stats?.currentPrice ?? 29;
   const remaining = stats?.foundingRemaining ?? 25;
   const tier      = stats?.currentTier ?? 'founding';
   const filled    = Math.max(0, 100 - remaining);
@@ -543,7 +533,7 @@ function AlertPanel({
   );
 }
 
-// ─── PULLD.IO STYLE FULL PAGE DASHBOARD (Replaces DetailPanel) ──────────────
+// ─── PULLD.IO STYLE FULL PAGE DASHBOARD ──────────────
 function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrade, onToggleAlert}: any){
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
   if(!sel) return null;
@@ -553,13 +543,12 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
   const trueCost=p.price*1.074, cashOut=safeN(p.calEv??p.avgFmv)*0.846;
   const hasAlert=alerts.has(p.id);
 
-  // We use the actual historical pulls passed from the new pulls.js backend
   const packPulls = p.recentHistory || [];
 
   return (
     <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
       
-      {/* Header Navigation (Always visible) */}
+      {/* Header Navigation */}
       <div style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
         <button onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>
           ← Back to All Packs
@@ -796,6 +785,22 @@ function Dashboard(){
     }).catch(()=>{});
   },[]);
 
+  // 🔗 DEEP LINKING: Open pack from notification URL
+  useEffect(() => {
+    if (data && data.packs) {
+      const params = new URLSearchParams(window.location.search);
+      const packId = params.get('pack');
+      if (packId && !sel) {
+        const targetPack = data.packs.find(p => p.id === packId);
+        if (targetPack) {
+          setSel(targetPack);
+          // Clean up the URL so it doesn't get stuck open if they refresh
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      }
+    }
+  }, [data, sel]);
+
   const enablingRef = useRef(false);
   const enableNotifications=useCallback(async():Promise<boolean>=>{
     if(enablingRef.current) return false;
@@ -877,7 +882,6 @@ function Dashboard(){
     return d.action.includes("STRONG")?6:d.action.includes("✅")?5:d.action.includes("⚡")?4:d.action.includes("MAYBE")?3:d.action.includes("WAIT")?2:1;
   };
   
-  // UPGRADED SORTING: Forces "GATHERING DATA" to the bottom
   const rows:Pack[]=data?[...data.packs].filter(p=>tab==="all"||p.category===tab).filter(p=>flt==="pos"?p.evRatio>=1:flt==="neg"?p.evRatio<1:true).sort((a,b)=>{
     const scoreA = decScore(a);
     const scoreB = decScore(b);
