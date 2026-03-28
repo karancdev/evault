@@ -1,66 +1,39 @@
-// PackPulse Service Worker
-// Receives push notifications even when the browser tab is closed
-
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
-});
-
-// Handle incoming push notification
-self.addEventListener('push', (event) => {
-  if (!event.data) return;
-
-  let data;
-  try {
-    data = event.data.json();
-  } catch {
-    data = { title: 'PackPulse Alert', body: event.data.text() };
+self.addEventListener('push', function(event) {
+  if (event.data) {
+    const data = event.data.json();
+    
+    event.waitUntil(
+      self.registration.showNotification(data.title, {
+        body: data.body,
+        icon: data.icon,
+        // Pass the URL into the 'data' object so the click event can read it
+        data: { url: data.url } 
+      })
+    );
   }
+});
 
-  const options = {
-    body: data.body,
-    icon: data.icon || '/favicon.ico',
-    badge: '/favicon.ico',
-    tag: data.packId || 'packpulse-alert',
-    renotify: true,
-    requireInteraction: true,
-    data: {
-      url: data.url || 'https://evault-kappa.vercel.app',
-      packId: data.packId,
-    },
-    actions: [
-      { action: 'view',   title: '⚡ View Pack' },
-      { action: 'pull',   title: '🟢 Pull on Courtyard' },
-      { action: 'dismiss',title: '✕ Dismiss' },
-    ],
-  };
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close(); // Close the notification popup
+  
+  // Get the deep link URL we passed from the Edge Function
+  const urlToOpen = event.notification.data.url || '/';
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'PackPulse Alert', options)
-  );
-});
-
-// Handle notification click
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const { url, packId } = event.notification.data || {};
-
-  let target = url || 'https://evault-kappa.vercel.app';
-  if (event.action === 'pull' && packId) {
-    target = `https://courtyard.io/vending-machine/${packId}`;
-  }
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
-        if (client.url.includes('evault-kappa.vercel.app') && 'focus' in client) {
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(windowClients) {
+      // 1. Check if the user already has PackPulse open in a tab
+      for (let i = 0; i < windowClients.length; i++) {
+        let client = windowClients[i];
+        // If it's open, focus that tab and navigate to the specific pack URL
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.navigate(urlToOpen);
           return client.focus();
         }
       }
-      return self.clients.openWindow(target);
+      // 2. If they have the app completely closed, open a new window to the pack URL
+      if (clients.openWindow) {
+        return clients.openWindow(urlToOpen);
+      }
     })
   );
 });
