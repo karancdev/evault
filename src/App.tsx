@@ -31,12 +31,11 @@ function sig(ev:number){
   return          {label:"BELOW EV",   c:"#ff3860",bg:"rgba(255,56,96,.12)", bd:"rgba(255,56,96,.28)"};
 }
 
-// UPGRADED DECISION ENGINE: Now respects Live Odds Buckets + "Prove It" Rule
+// UPGRADED DECISION ENGINE: Includes the "Prove It" rule for < 5 pulls
 function dec(pack:Pack){
   const bb=pack.buybackEv, ev=pack.evRatio, dep=pack.depleting, rest=pack.isRestocked;
   const pullCount = pack.pullCount ?? pack.totalPulls ?? 0;
 
-  // 🛑 THE PROVE IT RULE: If we have almost no data, refuse to hype it.
   if (pullCount < 5) {
     return {
       action: "⏳ GATHERING DATA",
@@ -259,52 +258,51 @@ function Spark({packId,trend,color,w=64,h=20,histData}:{packId:string;trend:"up"
   </svg>);
 }
 
-// UPGRADED EV CHART: Now accepts dynamic width/height for the full page view
+// UPGRADED EV CHART: Supports responsive sizing for Full Page
 function EVChart({pack,histData, w=290, h=88}:{pack:Pack;histData:HistData; w?:number; h?:number}){
   const color=evc(pack.evRatio);
   const hist=histData[pack.id];
-  const W=w, H=h;
 
   if(!hist||hist.length<2){
-    return(<svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{display:"block"}}>
-      <rect width={W} height={H} fill="none"/>
-      <text x={W/2} y={H/2} textAnchor="middle" fontSize="9" fill="#1e3a50" fontFamily="monospace">
+    return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block"}}>
+      <rect width={w} height={h} fill="none"/>
+      <text x={w/2} y={h/2} textAnchor="middle" fontSize="9" fill="#1e3a50" fontFamily="monospace">
         {hist?`1 data point — chart builds over time`:`Loading history...`}
       </text>
-      <line x1="0" y1={H/2} x2={W} y2={H/2} stroke="#122038" strokeWidth="1" strokeDasharray="4,4"/>
+      <line x1="0" y1={h/2} x2={w} y2={h/2} stroke="#122038" strokeWidth="1" strokeDasharray="4,4"/>
     </svg>);
   }
 
   const step=Math.max(1,Math.floor(hist.length/60));
   const pts=hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
   const mn=Math.min(...pts)*0.97,mx=Math.max(...pts)*1.03,rng=mx-mn||0.1;
-  const tx=(i:number)=>i/(pts.length-1)*W;
-  const ty=(v:number)=>H-(v-mn)/rng*H;
+  const tx=(i:number)=>i/(pts.length-1)*w;
+  const ty=(v:number)=>h-(v-mn)/rng*h;
   const path=pts.map((v,i)=>`${i===0?"M":"L"}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(" ");
   const by=ty(1.0);
 
   const firstT=new Date(hist[0].t);
   const lastT=new Date(hist[hist.length-1].t);
   const fmt=(d:Date)=>d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-  const spanH=Math.round((lastT.getTime()-firstT.getTime())/3_600_000);
+  const spanH=Math.max(1, Math.round((lastT.getTime()-firstT.getTime())/3_600_000));
 
-  return(<svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{display:"block",overflow:"visible"}}>
+  return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block",overflow:"visible"}}>
     <defs>
       <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor={color} stopOpacity=".2"/>
         <stop offset="100%" stopColor={color} stopOpacity=".01"/>
       </linearGradient>
     </defs>
-    {by>4&&by<H-4&&<line x1="0" y1={by} x2={W} y2={by} stroke="rgba(255,255,255,.12)" strokeWidth="1" strokeDasharray="3,3"/>}
-    <path d={path+` L${W},${H} L0,${H} Z`} fill={`url(#cg-${pack.id})`}/>
+    {by>4&&by<h-4&&<line x1="0" y1={by} x2={w} y2={by} stroke="rgba(255,255,255,.12)" strokeWidth="1" strokeDasharray="3,3"/>}
+    <path d={path+` L${w},${h} L0,${h} Z`} fill={`url(#cg-${pack.id})`}/>
     <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
     <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="3" fill={color}/>
     <text x="3" y="10" fontSize="7" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mx.toFixed(3)}x</text>
-    <text x="3" y={H-2} fontSize="7" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mn.toFixed(3)}x</text>
-    {by>10&&by<H-10&&<text x={W-30} y={by-3} fontSize="7" fill="rgba(255,255,255,.3)" fontFamily="monospace">1.0x</text>}
-    <text x="3" y={H-2} fontSize="7" fill="rgba(255,255,255,.15)" fontFamily="monospace" dy="-1">{fmt(firstT)}</text>
-    <text x={W-3} y={H-2} fontSize="7" fill="rgba(255,255,255,.15)" fontFamily="monospace" textAnchor="end">{fmt(lastT)}</text>
-    <text x={W/2} y={H-2} fontSize="7" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="middle">{spanH}h</text>
+    <text x="3" y={h-2} fontSize="7" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mn.toFixed(3)}x</text>
+    {by>10&&by<h-10&&<text x={w-30} y={by-3} fontSize="7" fill="rgba(255,255,255,.3)" fontFamily="monospace">1.0x</text>}
+    <text x="3" y={h-2} fontSize="7" fill="rgba(255,255,255,.15)" fontFamily="monospace" dy="-1">{fmt(firstT)}</text>
+    <text x={w-3} y={h-2} fontSize="7" fill="rgba(255,255,255,.15)" fontFamily="monospace" textAnchor="end">{fmt(lastT)}</text>
+    <text x={w/2} y={h-2} fontSize="7" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="middle">{spanH}h</text>
   </svg>);
 }
 
@@ -353,7 +351,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 /* PACK GRID */
 .pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;padding:12px}
 
-/* PACK CARD — premium refinement */
+/* PACK CARD */
 .pcard{background:#0d1220;border:1px solid rgba(255,255,255,.07);border-radius:14px;cursor:pointer;transition:all .2s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden}
 .pcard:hover{border-color:rgba(255,255,255,.15);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .pcard.sel{border-color:rgba(0,255,136,.4);box-shadow:0 0 0 1px rgba(0,255,136,.15),0 12px 40px rgba(0,0,0,.5)}
@@ -542,7 +540,7 @@ function AlertPanel({
   );
 }
 
-// ─── UPGRADED FULL PAGE PACK COMPONENT (Replaces the Sidebar Drawer) ──────────
+// ─── UPGRADED FULL PAGE PACK DASHBOARD ─────────────────────────────────────────
 function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrade, onToggleAlert}: any){
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
   if(!sel) return null;
@@ -552,11 +550,11 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
   const trueCost=p.price*1.074, cashOut=safeN(p.calEv??p.avgFmv)*0.846;
   const hasAlert=alerts.has(p.id);
 
-  // Filter pulls ONLY for this pack
+  // Filter pulls ONLY for this specific pack
   const packPulls = allPulls.filter((pull: any) => pull.packId === p.id);
 
   return (
-    <div style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
+    <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
       
       {/* 1. Header Navigation (Always visible) */}
       <div style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
@@ -578,7 +576,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
 
       {/* 2. Free User Lock Screen */}
       {!isPro ? (
-        <div className="si" style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14, padding:40, textAlign:"center" as const}}>
+        <div style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14, padding:40, textAlign:"center" as const}}>
           <div style={{fontWeight:800, fontSize:24, color:"#fff"}}>Full Analysis is Pro</div>
           <div style={{fontSize:14, color:"rgba(255,255,255,.3)", maxWidth:300, lineHeight:1.6}}>
             Unlock Buyback EV, Decision Engine, full screen EV history charts, fee breakdown, and push alerts for this pack.
@@ -606,7 +604,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
         </div>
       ) : (
         /* 3. Pro User Full Dashboard */
-        <div className="si" style={{padding:"24px", maxWidth:1200, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:24}}>
+        <div style={{padding:"24px", maxWidth:1200, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:24}}>
           
           {/* Top Stats Grid */}
           <div style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
@@ -667,7 +665,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
             </div>
           </div>
 
-          {/* Pack Specific Pull Feed */}
+          {/* 4. Pack Specific Pull Feed */}
           <div>
              <h3 style={{fontSize:18, fontWeight:800, color:"#fff", marginBottom:16, borderBottom:"1px solid rgba(255,255,255,.1)", paddingBottom:12}}>Live Pulls for {p.name}</h3>
              {packPulls.length === 0 ? (
@@ -742,7 +740,6 @@ function Dashboard(){
   const toastId                =useRef(0);
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
 
-  // Alert state
   const [alerts,setAlerts]          =useState<Set<string>>(new Set());
   const [swStatus,setSwStatus]      =useState<"unknown"|"granted"|"denied"|"unsupported">("unknown");
   const [pushSub,setPushSub]        =useState<PushSubscription|null>(null);
@@ -759,7 +756,6 @@ function Dashboard(){
   };
   const removeToast=(id:number)=>setToasts(t=>t.filter(x=>x.id!==id));
 
-  // Service worker logic
   useEffect(()=>{
     if(swRegistered.current) return;
     swRegistered.current=true;
@@ -861,10 +857,10 @@ function Dashboard(){
     return m[c]??c.charAt(0).toUpperCase()+c.slice(1);
   };
   
-  // SORTING LOGIC: Punish 0-pull packs by giving them a negative score
+  // UPGRADED SORTING: Send "GATHERING DATA" to the absolute bottom of the list
   const decScore=(p:Pack)=>{
     const d=dec(p);
-    if(d.action.includes("GATHERING")) return -1; // Send to absolute bottom
+    if(d.action.includes("GATHERING")) return -1;
     return d.action.includes("STRONG")?6:d.action.includes("✅")?5:d.action.includes("⚡")?4:d.action.includes("MAYBE")?3:d.action.includes("WAIT")?2:1;
   };
   
@@ -890,17 +886,6 @@ function Dashboard(){
 
   const budgetPacks=(b:number)=>data?.packs.filter(p=>p.price<=b).sort((a,c)=>decScore(c)-decScore(a)).slice(0,3)??[];
 
-  // FULL PAGE OVERRIDE
-  if (sel) {
-      return (
-          <div style={{display:"flex",flexDirection:"column",height:"100vh",background:"#060608",color:"#e8edf5"}}>
-             <style>{CSS}</style>
-             <FullPackPage sel={sel} isPro={isPro} alerts={alerts} histData={histData} allPulls={data?.recentPulls || []} onClose={()=>setSel(null)} onUpgrade={()=>setShowUpgrade(true)} onToggleAlert={toggleAlert} />
-          </div>
-      );
-  }
-
-  // MAIN DASHBOARD LAYOUT
   return(
     <div style={{display:"flex",flexDirection:"column",height:"100vh",background:"#060608",color:"#e8edf5"}}>
       <style>{CSS}</style>
@@ -962,7 +947,7 @@ function Dashboard(){
         <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden"}}>
           <div style={{padding:"9px 10px 3px",fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M}}>WORKSPACE</div>
           {([["packs","⚡","EV Terminal"],["budget","💰","Budget Advisor"],["feed","📋","Pull Feed"]] as [string,string,string][]).map(([v,ico,lbl])=>(
-            <button key={v} className={`sb-btn${view===v?" on":""}`} onClick={()=>setView(v as any)} style={{borderLeftColor:view===v?"#00ff88":"transparent",background:view===v?"rgba(255,255,255,.025)":"transparent",color:view===v?"#c8dff0":"#3a5068"}}>
+            <button key={v} className={`sb-btn${view===v?" on":""}`} onClick={()=>{setView(v as any); setSel(null);}} style={{borderLeftColor:view===v?"#00ff88":"transparent",background:view===v?"rgba(255,255,255,.025)":"transparent",color:view===v?"#c8dff0":"#3a5068"}}>
               <span style={{flexShrink:0}}>{ico}</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,flex:1}}>{lbl}</span>
             </button>
           ))}
@@ -977,7 +962,7 @@ function Dashboard(){
             const buyN=packs.filter(p=>dec(p).action.includes("BUY")).length;
             const active=tab===c;
             return(
-              <button key={c} className={`sb-btn${active?" on":""}`} onClick={()=>{setTab(c);setView("packs");}} style={{borderLeftColor:active?color:"transparent",background:active?"rgba(255,255,255,.025)":"transparent",color:active?"#c8dff0":"#3a5068"}}>
+              <button key={c} className={`sb-btn${active?" on":""}`} onClick={()=>{setTab(c);setView("packs");setSel(null);}} style={{borderLeftColor:active?color:"transparent",background:active?"rgba(255,255,255,.025)":"transparent",color:active?"#c8dff0":"#3a5068"}}>
                 <span style={{width:7,height:7,borderRadius:"50%",background:color,flexShrink:0,display:"inline-block"}}/>
                 <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,flex:1}}>{c==="all"?"All Markets":catLabel(c)}</span>
                 {buyN>0&&<span style={{flexShrink:0,fontSize:8,fontWeight:700,color:"#00ff88",background:"rgba(0,255,135,.08)",padding:"1px 4px",borderRadius:3,...M}}>{buyN}↑</span>}
@@ -992,252 +977,263 @@ function Dashboard(){
         <main style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
 
-          {data&&view==="packs"&&(
-            <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
-              <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
-                <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
-                  <div style={{flex:1}}>
-                    <h1 style={{fontWeight:800,fontSize:22,color:"#fff",lineHeight:1.1,letterSpacing:-0.5,fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
-                    <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
-                  </div>
-                  {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",flexShrink:0}}>Rip a Pack ↗</a>}
-                </div>
-                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
-                  {[
-                    {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,s:"above break-even",vc:"#00ff88"},
-                    {l:"BEST EV NOW",v:$x(best?.evRatio??0),s:best?.name??"—",vc:"#00ff88"},
-                    {l:"PULLS TRACKED",v:`${data.totalPulls}`,s:data.isLive?"live data":"sample",vc:"#fff"},
-                    {l:"MARKET AVG EV",v:$x(data.avgEV),s:data.avgEV>=1?"Market healthy":"Below EV",vc:data.avgEV>=1?"#00ff88":"#ff3860"},
-                  ].map(s=>(
-                    <div key={s.l} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:10,padding:"10px 12px"}}>
-                      <div style={{fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.2,...M,marginBottom:3}}>{s.l}</div>
-                      <div style={{fontWeight:800,fontSize:18,color:s.vc,lineHeight:1,...M}}>{s.v}</div>
-                      <div style={{fontSize:9,color:"rgba(255,255,255,.3)",marginTop:3}}>{s.s}</div>
-                    </div>
-                  ))}
-                  {best&&<BestPackCard pack={best}/>}
-                </div>
-              </div>
+          {/* If a pack is selected, render the FULL PAGE View instead of the Grid */}
+          {sel ? (
+             <FullPackPage sel={sel} isPro={isPro} alerts={alerts} histData={histData} allPulls={data?.recentPulls || []} onClose={()=>setSel(null)} onUpgrade={()=>setShowUpgrade(true)} onToggleAlert={toggleAlert} />
+          ) : (
+             <>
+               {/* ═══ EV TERMINAL ═══ */}
+               {data&&view==="packs"&&(
+                 <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+                   <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
+                     <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
+                       <div style={{flex:1}}>
+                         <h1 style={{fontWeight:800,fontSize:22,color:"#fff",lineHeight:1.1,letterSpacing:-0.5,fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
+                         <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
+                       </div>
+                       {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",flexShrink:0}}>Rip a Pack ↗</a>}
+                     </div>
+                     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
+                       {[
+                         {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,s:"above break-even",vc:"#00ff88"},
+                         {l:"BEST EV NOW",v:$x(best?.evRatio??0),s:best?.name??"—",vc:"#00ff88"},
+                         {l:"PULLS TRACKED",v:`${data.totalPulls}`,s:data.isLive?"live data":"sample",vc:"#fff"},
+                         {l:"MARKET AVG EV",v:$x(data.avgEV),s:data.avgEV>=1?"Market healthy":"Below EV",vc:data.avgEV>=1?"#00ff88":"#ff3860"},
+                       ].map(s=>(
+                         <div key={s.l} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:10,padding:"10px 12px"}}>
+                           <div style={{fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.2,...M,marginBottom:3}}>{s.l}</div>
+                           <div style={{fontWeight:800,fontSize:18,color:s.vc,lineHeight:1,...M}}>{s.v}</div>
+                           <div style={{fontSize:9,color:"rgba(255,255,255,.3)",marginTop:3}}>{s.s}</div>
+                         </div>
+                       ))}
+                       {best&&<BestPackCard pack={best}/>}
+                     </div>
+                   </div>
 
-              <div style={{display:"flex",alignItems:"center",gap:6,padding:"7px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,overflowX:"auto" as const}}>
-                {cats.map(c=>{
-                  const packs=data?(c==="all"?data.packs:data.packs.filter(p=>p.category===c)):[];
-                  return <button key={c} className={`cat-tab${tab===c?" on":""}`} onClick={()=>setTab(c)}>{c==="all"?`All ${data?.packs.length??0}`:catLabel(c)} {c!=="all"&&<span style={{opacity:.5}}>{packs.length}</span>}</button>;
-                })}
-              </div>
+                   <div style={{display:"flex",alignItems:"center",gap:6,padding:"7px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,overflowX:"auto" as const}}>
+                     {cats.map(c=>{
+                       const packs=data?(c==="all"?data.packs:data.packs.filter(p=>p.category===c)):[];
+                       return <button key={c} className={`cat-tab${tab===c?" on":""}`} onClick={()=>setTab(c)}>{c==="all"?`All ${data?.packs.length??0}`:catLabel(c)} {c!=="all"&&<span style={{opacity:.5}}>{packs.length}</span>}</button>;
+                     })}
+                   </div>
 
-              <div style={{display:"flex",alignItems:"center",gap:4,padding:"5px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,flexWrap:"wrap" as const}}>
-                <span style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginRight:4}}>{rows.length} packs</span>
-                <button className={`tb${flt==="all"?" on":""}`} onClick={()=>setFlt("all")}>All</button>
-                <button className={`tb${flt==="pos"?" on":""}`} onClick={()=>setFlt("pos")}>+EV Only</button>
-                <button className={`tb${flt==="neg"?" on":""}`} onClick={()=>setFlt("neg")}>−EV Only</button>
-                <span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:8,...M}}>SORT BY</span>
-                <button className={`tb${sort==="decision"?" on":""}`} onClick={()=>setSort("decision")}>🎯 Recommended ↕</button>
-                <button className={`tb${sort==="ev"?" on":""}`} onClick={()=>setSort("ev")}>Highest EV ↕</button>
-                <button className={`tb${sort==="bb"?" on":""}`} onClick={()=>setSort("bb")}>Buyback EV ↕</button>
-                <button className={`tb${sort==="price"?" on":""}`} onClick={()=>setSort("price")}>Price ↕</button>
-              </div>
+                   <div style={{display:"flex",alignItems:"center",gap:4,padding:"5px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,flexWrap:"wrap" as const}}>
+                     <span style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginRight:4}}>{rows.length} packs</span>
+                     <button className={`tb${flt==="all"?" on":""}`} onClick={()=>setFlt("all")}>All</button>
+                     <button className={`tb${flt==="pos"?" on":""}`} onClick={()=>setFlt("pos")}>+EV Only</button>
+                     <button className={`tb${flt==="neg"?" on":""}`} onClick={()=>setFlt("neg")}>−EV Only</button>
+                     <span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:8,...M}}>SORT BY</span>
+                     <button className={`tb${sort==="decision"?" on":""}`} onClick={()=>setSort("decision")}>🎯 Recommended ↕</button>
+                     <button className={`tb${sort==="ev"?" on":""}`} onClick={()=>setSort("ev")}>Highest EV ↕</button>
+                     <button className={`tb${sort==="bb"?" on":""}`} onClick={()=>setSort("bb")}>Buyback EV ↕</button>
+                     <button className={`tb${sort==="price"?" on":""}`} onClick={()=>setSort("price")}>Price ↕</button>
+                   </div>
 
-              <div style={{flex:1,overflowY:"auto"}}>
-                <div className="pack-grid">
-                  {rows.map((pack,idx)=>{
-                    const sg=sig(pack.evRatio),d=dec(pack);
-                    const catC=CAT_COLOR[pack.category]??"#888";
-                    const isGathering = d.action.includes("GATHERING");
-                    const evColor2 = isGathering ? "#3a5068" : evc(pack.evRatio);
-                    const bbC = isGathering ? "#3a5068" : (pack.buybackEv>=1?"#00ff88":"#ff3860");
-                    const conf = pack.confidence || (pack.pullCount && pack.pullCount >= 50 ? 'HIGH' : pack.pullCount && pack.pullCount >= 15 ? 'MEDIUM' : 'LOW');
-                    const confC = conf==="HIGH"?"#00ff88":conf==="MEDIUM"?"#ffd166":"#ff3860";
+                   <div style={{flex:1,overflowY:"auto"}}>
+                     <div className="pack-grid">
+                       {rows.map((pack,idx)=>{
+                         const sg=sig(pack.evRatio),d=dec(pack);
+                         const catC=CAT_COLOR[pack.category]??"#888";
+                         const isGathering = d.action.includes("GATHERING");
+                         
+                         // If Gathering Data, fade out the EV colors to stop hyping it
+                         const evColor2 = isGathering ? "#3a5068" : evc(pack.evRatio);
+                         const bbC = isGathering ? "#3a5068" : (pack.buybackEv>=1?"#00ff88":"#ff3860");
+                         const conf = pack.confidence || (pack.pullCount && pack.pullCount >= 50 ? 'HIGH' : pack.pullCount && pack.pullCount >= 15 ? 'MEDIUM' : 'LOW');
+                         const confC = conf==="HIGH"?"#00ff88":conf==="MEDIUM"?"#ffd166":"#ff3860";
 
-                    return(
-                      <div key={pack.id} className="pcard fi" onClick={()=>setSel(pack)}>
-                        <div className="pcard-stripe" style={{background:evColor2}}/>
-                        <div className="pcard-top">
-                          <div style={{display:"flex",alignItems:"flex-start",gap:9,marginBottom:10}}>
-                            <div style={{width:44,height:58,borderRadius:7,overflow:"hidden",background:"#060608",border:"1px solid rgba(255,255,255,.07)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-                              <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}
-                                onError={(e)=>{const el=e.target as HTMLImageElement;el.style.display="none";if(el.parentElement){el.parentElement.style.background="#0d1220";el.parentElement.innerHTML=`<span style="font-size:10px;font-weight:800;color:${catC};text-align:center;line-height:1.2;padding:3px">${pack.name.split(" ").slice(0,2).join("<br/>")}</span>`;}}}/>
-                            </div>
-                            <div style={{flex:1,minWidth:0}}>
-                              <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginBottom:2,...M}}>
-                                <span style={{display:"inline-block",width:5,height:5,borderRadius:"50%",background:catC,marginRight:3,verticalAlign:"middle"}}/>
-                                {pack.category} · #{idx+1}
-                              </div>
-                              <div style={{fontWeight:800,fontSize:14,color:"#fff",lineHeight:1.2,marginBottom:2}}>{pack.name}
-                                {pack.isRestocked&&<span style={{fontSize:7,background:"rgba(0,255,136,.15)",color:"#00ff88",border:"1px solid rgba(0,255,136,.3)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M,marginLeft:4}}>🔥 RESTOCKED</span>}
-                                {pack.depleting&&<span style={{fontSize:7,background:"rgba(255,100,50,.12)",color:"#ff6432",border:"1px solid rgba(255,100,50,.25)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M,marginLeft:4}}>⚠️ DEPLETING</span>}
-                              </div>
-                              
-                              <div style={{fontSize:10,color:"rgba(255,255,255,.3)", display:"flex", alignItems:"center", gap: 6, flexWrap:"wrap" as const}}>
-                                <span>${pack.price}.00 · {pack.pullCount??pack.totalPulls??0} pulls</span>
-                                <span style={{color:confC, border:`1px solid ${confC}44`, background:`${confC}15`, padding:"1px 4px", borderRadius:4, fontSize:7, fontWeight:700, ...M}}>{conf} DATA</span>
-                                {pack.highValuePct!=null&&<span style={{color:"rgba(255,255,255,.2)",fontSize:8}}>· $50+:{pack.highValuePct.toFixed(0)}%</span>}
-                              </div>
-                            </div>
-                            <button className={`bell${hasAlert?" on":""}`}
-                              onClick={(e)=>{e.stopPropagation();isPro?toggleAlert(pack.id):setShowUpgrade(true);}}
-                              title={hasAlert?"Alert ON":"Set alert"}>
-                              {hasAlert?"🔔":"🔕"}
-                            </button>
-                          </div>
-                          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginBottom:8}}>
-                            <div style={{background:"#060608",borderRadius:6,padding:"7px 9px",border:`1px solid ${pack.evRatio>=1 && !isGathering?"rgba(0,255,135,.15)":"rgba(255,255,255,.05)"}`}}>
-                              <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M,marginBottom:2}}>EV RATIO</div>
-                              <div style={{fontWeight:800,fontSize:20,color:evColor2,lineHeight:1,...M, filter:isGathering?"brightness(0.7)":"none"}}>{$x(pack.evRatio)}</div>
-                              <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginTop:2}}>{pack.evRatio>=1?"▲ above":"▼ below"} break-even</div>
-                            </div>
-                            <div onClick={(e)=>{if(!isPro){e.stopPropagation();setShowUpgrade(true);}}} style={{background:"#060608",borderRadius:6,padding:"7px 9px",border:`1px solid ${isPro&&pack.buybackEv>=1 && !isGathering?"rgba(255,209,102,.15)":"rgba(255,255,255,.05)"}`,position:"relative",cursor:isPro?"default":"pointer"}}>
-                              <div style={{fontSize:7,color:"#ffd166",...M,marginBottom:2}}>BUYBACK EV ★</div>
-                              {isPro?(
-                                <>
-                                  <div style={{fontWeight:800,fontSize:20,color:bbC,lineHeight:1,...M, filter:isGathering?"brightness(0.7)":"none"}}>{$x(pack.buybackEv)}</div>
-                                  <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginTop:2}}>≈{$f((pack.calEv??pack.avgFmv??0)*0.846)} cash</div>
-                                </>
-                              ):(
-                                <>
-                                  <div style={{fontWeight:800,fontSize:20,color:"#1e3a50",lineHeight:1,...M,filter:"blur(4px)",userSelect:"none" as const}}>0.000x</div>
-                                  <div style={{fontSize:8,color:"#1e3a50",marginTop:2,filter:"blur(3px)",userSelect:"none" as const}}>≈$00.00 cash</div>
-                                  <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",borderRadius:6}}>
-                                    <span style={{fontSize:9,color:"#ffd166",fontWeight:700,...M}}>🔒 PRO</span>
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="pcard-bot" style={{background:isGathering ? "rgba(79,143,255,.05)" : "rgba(0,0,0,.2)"}}>
-                           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-                             <span style={{fontWeight:800,fontSize:13,color:d.c,...M}}>{d.action}</span>
-                             <span style={{fontSize:10,color:"rgba(255,255,255,.4)",...M}}>Click for Full Analysis →</span>
+                         return(
+                           <div key={pack.id} className="pcard fi" onClick={()=>setSel(pack)}>
+                             <div className="pcard-stripe" style={{background:evColor2}}/>
+                             <div className="pcard-top">
+                               <div style={{display:"flex",alignItems:"flex-start",gap:9,marginBottom:10}}>
+                                 <div style={{width:44,height:58,borderRadius:7,overflow:"hidden",background:"#060608",border:"1px solid rgba(255,255,255,.07)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                                   <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}
+                                     onError={(e)=>{const el=e.target as HTMLImageElement;el.style.display="none";if(el.parentElement){el.parentElement.style.background="#0d1220";el.parentElement.innerHTML=`<span style="font-size:10px;font-weight:800;color:${catC};text-align:center;line-height:1.2;padding:3px">${pack.name.split(" ").slice(0,2).join("<br/>")}</span>`;}}}/>
+                                 </div>
+                                 <div style={{flex:1,minWidth:0}}>
+                                   <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginBottom:2,...M}}>
+                                     <span style={{display:"inline-block",width:5,height:5,borderRadius:"50%",background:catC,marginRight:3,verticalAlign:"middle"}}/>
+                                     {pack.category} · #{idx+1}
+                                   </div>
+                                   <div style={{fontWeight:800,fontSize:14,color:"#fff",lineHeight:1.2,marginBottom:2}}>{pack.name}
+                                     {pack.isRestocked&&<span style={{fontSize:7,background:"rgba(0,255,136,.15)",color:"#00ff88",border:"1px solid rgba(0,255,136,.3)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M,marginLeft:4}}>🔥 RESTOCKED</span>}
+                                     {pack.depleting&&<span style={{fontSize:7,background:"rgba(255,100,50,.12)",color:"#ff6432",border:"1px solid rgba(255,100,50,.25)",borderRadius:3,padding:"1px 5px",fontWeight:700,...M,marginLeft:4}}>⚠️ DEPLETING</span>}
+                                   </div>
+                                   
+                                   <div style={{fontSize:10,color:"rgba(255,255,255,.3)", display:"flex", alignItems:"center", gap: 6, flexWrap:"wrap" as const}}>
+                                     <span>${pack.price}.00 · {pack.pullCount??pack.totalPulls??0} pulls</span>
+                                     <span style={{color:confC, border:`1px solid ${confC}44`, background:`${confC}15`, padding:"1px 4px", borderRadius:4, fontSize:7, fontWeight:700, ...M}}>{conf} DATA</span>
+                                     {pack.highValuePct!=null&&<span style={{color:"rgba(255,255,255,.2)",fontSize:8}}>· $50+:{pack.highValuePct.toFixed(0)}%</span>}
+                                   </div>
+                                 </div>
+                                 <button className={`bell${alerts.has(pack.id)?" on":""}`}
+                                   onClick={(e)=>{e.stopPropagation();isPro?toggleAlert(pack.id):setShowUpgrade(true);}}
+                                   title={alerts.has(pack.id)?"Alert ON":"Set alert"}>
+                                   {alerts.has(pack.id)?"🔔":"🔕"}
+                                 </button>
+                               </div>
+                               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginBottom:8}}>
+                                 <div style={{background:"#060608",borderRadius:6,padding:"7px 9px",border:`1px solid ${pack.evRatio>=1 && !isGathering?"rgba(0,255,135,.15)":"rgba(255,255,255,.05)"}`}}>
+                                   <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M,marginBottom:2}}>EV RATIO</div>
+                                   <div style={{fontWeight:800,fontSize:20,color:evColor2,lineHeight:1,...M, filter:isGathering?"brightness(0.7)":"none"}}>{$x(pack.evRatio)}</div>
+                                 </div>
+                                 <div onClick={(e)=>{if(!isPro){e.stopPropagation();setShowUpgrade(true);}}} style={{background:"#060608",borderRadius:6,padding:"7px 9px",border:`1px solid ${isPro&&pack.buybackEv>=1 && !isGathering?"rgba(255,209,102,.15)":"rgba(255,255,255,.05)"}`,position:"relative",cursor:isPro?"default":"pointer"}}>
+                                   <div style={{fontSize:7,color:"#ffd166",...M,marginBottom:2}}>BUYBACK EV ★</div>
+                                   {isPro?(
+                                       <div style={{fontWeight:800,fontSize:20,color:bbC,lineHeight:1,...M, filter:isGathering?"brightness(0.7)":"none"}}>{$x(pack.buybackEv)}</div>
+                                   ):(
+                                     <>
+                                       <div style={{fontWeight:800,fontSize:20,color:"#1e3a50",lineHeight:1,...M,filter:"blur(4px)",userSelect:"none" as const}}>0.000x</div>
+                                       <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",borderRadius:6}}>
+                                         <span style={{fontSize:9,color:"#ffd166",fontWeight:700,...M}}>🔒 PRO</span>
+                                       </div>
+                                     </>
+                                   )}
+                                 </div>
+                               </div>
+                             </div>
+                             <div className="pcard-bot" style={{background:isGathering ? "rgba(79,143,255,.05)" : "rgba(0,0,0,.2)"}}>
+                                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                                  <span style={{fontWeight:800,fontSize:13,color:d.c,...M}}>{d.action}</span>
+                                  <span style={{fontSize:10,color:"rgba(255,255,255,.4)",...M}}>Click for Full Analysis →</span>
+                                </div>
+                                {isGathering && (
+                                    <div style={{fontSize:10, color:d.c, marginTop:6, lineHeight:1.4}}>{d.reason}</div>
+                                )}
+                             </div>
                            </div>
-                           {isGathering && (
-                               <div style={{fontSize:10, color:d.c, marginTop:6, lineHeight:1.4}}>{d.reason}</div>
+                         );
+                       })}
+                     </div>
+                   </div>
+                 </div>
+               )}
+
+               {/* ═══ BUDGET ADVISOR ═══ */}
+               {data&&view==="budget"&&(!isPro?(
+                 <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,padding:24,textAlign:"center" as const}}>
+                   <div style={{fontWeight:800,fontSize:18,color:"#fff"}}>Budget Advisor is Pro</div>
+                   <div style={{fontSize:12,color:"rgba(255,255,255,.3)",maxWidth:320,lineHeight:1.6}}>
+                     Tell us your budget — we instantly find the best pack by real buyback EV. The actual cash in your hand after every fee.
+                   </div>
+                   {([
+                     {e:"💰",t:"Best pack per budget",d:"Ranked by real cash"},
+                     {e:"🎯",t:"Buyback EV",d:"After all fees"},
+                     {e:"⚡",t:"BUY/WAIT/SKIP",d:"Instant signal"},
+                     {e:"💡",t:"Fee breakdown",d:"Full cost exposed"},
+                   ] as {e:string;t:string;d:string}[]).map(f=>(
+                     <div key={f.t} style={{display:"flex",gap:10,alignItems:"center",width:"100%",maxWidth:280,textAlign:"left" as const,background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"8px 12px"}}>
+                       <span style={{fontSize:16,flexShrink:0}}>{f.e}</span>
+                       <div style={{flex:1}}>
+                         <div style={{fontWeight:700,fontSize:11,color:"#fff"}}>{f.t}</div>
+                         <div style={{fontSize:9,color:"rgba(255,255,255,.3)"}}>{f.d}</div>
+                       </div>
+                       <span style={{color:"#00ff88",fontSize:11}}>✓</span>
+                     </div>
+                   ))}
+                   <button onClick={()=>setShowUpgrade(true)}
+                     style={{width:"100%",maxWidth:280,padding:"12px",background:"#00ff88",border:"none",borderRadius:10,fontWeight:800,fontSize:13,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace",marginTop:4}}>
+                     ⚡ Unlock — $29/mo Early Access →
+                   </button>
+                 </div>
+               ):(
+                 <div style={{flex:1,overflowY:"auto",padding:16}}>
+                   <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
+                   <p style={{fontSize:12,color:"rgba(255,255,255,.3)",lineHeight:1.6,maxWidth:560,marginBottom:16}}>Tell us your budget. We find the best pack ranked by real buyback EV — actual cash after all fees.</p>
+                   <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap" as const}}>
+                     {[10,25,50,100,200,500].map(b=>(
+                       <button key={b} className={`b-btn${budget===b?" on":""}`} onClick={()=>setBudget(b)}>${b}</button>
+                     ))}
+                     <button className={`b-btn${budget===null?" on":""}`} onClick={()=>setBudget(null)}>All</button>
+                   </div>
+                   {(budget?[budget]:[10,25,50,100]).map(b=>{
+                     const recs=budgetPacks(b);
+                     if(!recs.length) return null;
+                     const top=recs[0],d=dec(top),sg=sig(top.evRatio);
+                     return(
+                       <div key={b} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:12,padding:16,marginBottom:12}}>
+                         <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
+                           <div style={{fontSize:26,fontWeight:800,color:"#00ff88",...M}}>${b}</div>
+                           <div style={{flex:1}}>
+                             <div style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginBottom:2}}>BEST PICK FOR THIS BUDGET</div>
+                             <div style={{fontWeight:800,fontSize:16,color:"#fff"}}>{top.name}</div>
+                           </div>
+                           <div style={{display:"flex",flexDirection:"column" as const,alignItems:"flex-end" as const,gap:5}}>
+                             <span style={{fontWeight:800,fontSize:13,color:d.c,...M}}>{d.action}</span>
+                             <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd}}>{sg.label}</span>
+                           </div>
+                         </div>
+                         <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:10}}>
+                           {[["EV RATIO",$x(top.evRatio),top.evRatio>=1?"#00ff88":"#ff3860"],["BUYBACK EV",$x(top.buybackEv),top.buybackEv>=1?"#00ff88":"#ff3860"],["CASH OUT",$f(safeN(top.calEv??top.avgFmv)*0.846),top.buybackEv>=1?"#00ff88":"#ff3860"],["WIN RATE",$p(top.winRate),top.winRate>=.5?"#00ff88":"#3a5068"]].map(([l,v,c])=>
+                             <div key={l as string} style={{background:"#060608",borderRadius:7,padding:"8px 10px",border:"1px solid rgba(255,255,255,.07)"}}>
+                               <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M,marginBottom:3}}>{l}</div>
+                               <div style={{fontWeight:800,fontSize:16,color:c as string,...M}}>{v}</div>
+                             </div>
                            )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
+                         </div>
+                         <div style={{fontSize:11,color:d.c,background:d.bg,border:`1px solid ${d.c}44`,borderRadius:7,padding:"7px 10px",marginBottom:recs.length>1?10:0}}>
+                           <strong>Why:</strong> {d.reason}
+                         </div>
+                         {recs.length>1&&(
+                           <div>
+                             <div style={{fontSize:8,color:"rgba(255,255,255,.3)",...M,marginBottom:6}}>OTHER OPTIONS FOR ${b}</div>
+                             <div style={{display:"flex",gap:8,flexWrap:"wrap" as const}}>
+                               {recs.slice(1).map(p=>{const pd=dec(p);return(
+                                 <div key={p.id} style={{background:"#060608",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"7px 10px"}}>
+                                   <div style={{fontWeight:700,color:"#e8edf5",marginBottom:2,fontSize:11}}>{p.name}</div>
+                                   <div style={{color:pd.c,fontWeight:700,...M,fontSize:10}}>{pd.action} · {$x(p.evRatio)}</div>
+                                 </div>
+                               );})}
+                             </div>
+                           </div>
+                         )}
+                       </div>
+                     );
+                   })}
+                 </div>
+               ))}
 
-          {data&&view==="budget"&&(!isPro?(
-            <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,padding:24,textAlign:"center" as const}}>
-              <div style={{fontWeight:800,fontSize:18,color:"#fff"}}>Budget Advisor is Pro</div>
-              <div style={{fontSize:12,color:"rgba(255,255,255,.3)",maxWidth:320,lineHeight:1.6}}>
-                Tell us your budget — we instantly find the best pack by real buyback EV. The actual cash in your hand after every fee.
-              </div>
-              {([
-                {e:"💰",t:"Best pack per budget",d:"Ranked by real cash"},
-                {e:"🎯",t:"Buyback EV",d:"After all fees"},
-                {e:"⚡",t:"BUY/WAIT/SKIP",d:"Instant signal"},
-                {e:"💡",t:"Fee breakdown",d:"Full cost exposed"},
-              ] as {e:string;t:string;d:string}[]).map(f=>(
-                <div key={f.t} style={{display:"flex",gap:10,alignItems:"center",width:"100%",maxWidth:280,textAlign:"left" as const,background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"8px 12px"}}>
-                  <span style={{fontSize:16,flexShrink:0}}>{f.e}</span>
-                  <div style={{flex:1}}>
-                    <div style={{fontWeight:700,fontSize:11,color:"#fff"}}>{f.t}</div>
-                    <div style={{fontSize:9,color:"rgba(255,255,255,.3)"}}>{f.d}</div>
-                  </div>
-                  <span style={{color:"#00ff88",fontSize:11}}>✓</span>
-                </div>
-              ))}
-              <button onClick={()=>setShowUpgrade(true)}
-                style={{width:"100%",maxWidth:280,padding:"12px",background:"#00ff88",border:"none",borderRadius:10,fontWeight:800,fontSize:13,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace",marginTop:4}}>
-                ⚡ Unlock — $29/mo Early Access →
-              </button>
-            </div>
-          ):(
-            <div style={{flex:1,overflowY:"auto",padding:16}}>
-              <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
-              <p style={{fontSize:12,color:"rgba(255,255,255,.3)",lineHeight:1.6,maxWidth:560,marginBottom:16}}>Tell us your budget. We find the best pack ranked by real buyback EV — actual cash after all fees.</p>
-              <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap" as const}}>
-                {[10,25,50,100,200,500].map(b=>(
-                  <button key={b} className={`b-btn${budget===b?" on":""}`} onClick={()=>setBudget(b)}>${b}</button>
-                ))}
-                <button className={`b-btn${budget===null?" on":""}`} onClick={()=>setBudget(null)}>All</button>
-              </div>
-              {(budget?[budget]:[10,25,50,100]).map(b=>{
-                const recs=budgetPacks(b);
-                if(!recs.length) return null;
-                const top=recs[0],d=dec(top),sg=sig(top.evRatio);
-                return(
-                  <div key={b} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:12,padding:16,marginBottom:12}}>
-                    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
-                      <div style={{fontSize:26,fontWeight:800,color:"#00ff88",...M}}>${b}</div>
-                      <div style={{flex:1}}>
-                        <div style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginBottom:2}}>BEST PICK FOR THIS BUDGET</div>
-                        <div style={{fontWeight:800,fontSize:16,color:"#fff"}}>{top.name}</div>
-                      </div>
-                      <div style={{display:"flex",flexDirection:"column" as const,alignItems:"flex-end" as const,gap:5}}>
-                        <span style={{fontWeight:800,fontSize:13,color:d.c,...M}}>{d.action}</span>
-                        <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd}}>{sg.label}</span>
-                      </div>
-                    </div>
-                    <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:10}}>
-                      {[["EV RATIO",$x(top.evRatio),top.evRatio>=1?"#00ff88":"#ff3860"],["BUYBACK EV",$x(top.buybackEv),top.buybackEv>=1?"#00ff88":"#ff3860"],["CASH OUT",$f(safeN(top.calEv??top.avgFmv)*0.846),top.buybackEv>=1?"#00ff88":"#ff3860"],["WIN RATE",$p(top.winRate),top.winRate>=.5?"#00ff88":"#3a5068"]].map(([l,v,c])=>
-                        <div key={l as string} style={{background:"#060608",borderRadius:7,padding:"8px 10px",border:"1px solid rgba(255,255,255,.07)"}}>
-                          <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M,marginBottom:3}}>{l}</div>
-                          <div style={{fontWeight:800,fontSize:16,color:c as string,...M}}>{v}</div>
-                        </div>
-                      )}
-                    </div>
-                    <div style={{fontSize:11,color:d.c,background:d.bg,border:`1px solid ${d.c}44`,borderRadius:7,padding:"7px 10px",marginBottom:recs.length>1?10:0}}>
-                      <strong>Why:</strong> {d.reason}
-                    </div>
-                    {recs.length>1&&(
-                      <div>
-                        <div style={{fontSize:8,color:"rgba(255,255,255,.3)",...M,marginBottom:6}}>OTHER OPTIONS FOR ${b}</div>
-                        <div style={{display:"flex",gap:8,flexWrap:"wrap" as const}}>
-                          {recs.slice(1).map(p=>{const pd=dec(p);return(
-                            <div key={p.id} style={{background:"#060608",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"7px 10px"}}>
-                              <div style={{fontWeight:700,color:"#e8edf5",marginBottom:2,fontSize:11}}>{p.name}</div>
-                              <div style={{color:pd.c,fontWeight:700,...M,fontSize:10}}>{pd.action} · {$x(p.evRatio)}</div>
-                            </div>
-                          );})}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-
-          {data&&view==="feed"&&(
-            <div style={{flex:1,overflowY:"auto",padding:10,display:"flex",flexDirection:"column",gap:6}}>
-              <div style={{padding:"6px 2px 10px",display:"flex",alignItems:"center",gap:10}}><span style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:16,color:"#fff"}}>Live Pull Feed</span><span style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>{isPro?`${Math.min(data.recentPulls.length,50)} pulls`:"8 pulls — upgrade for 50"}</span>{!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{marginLeft:"auto",padding:"3px 10px",background:"rgba(0,255,136,.1)",border:"1px solid rgba(0,255,136,.25)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade for 50</button>}</div>
-              {(isPro ? data.recentPulls.slice(0,50) : data.recentPulls.slice(0,8)).map((pull,_pullIdx)=>{
-                const name=pull.buyer??pull.user??"anon"; const fmv=pull.fmv??0; const packId=pull.packId??""; const packObj=data.packs.find(p=>p.id===packId);
-                const packPrice=pull.packPrice??packObj?.price??50; const win=fmv>packPrice,diff=fmv-packPrice;
-                const hue=name.split("").reduce((a:number,c:string)=>a+c.charCodeAt(0),0)%360;
-                const displayTitle=pull.title??pull.cardName??pull.packName??"";
-                const timeStr=pull.txTime??pull.timestamp??""; const cardImg=pull.image??"";
-                return(
-                  <div key={pull.id} className="feed-card" style={{alignItems:"center",gap:12}}>
-                    {cardImg?(<img src={cardImg} alt="" style={{width:56,height:76,objectFit:"contain",borderRadius:6,flexShrink:0,background:"#0d1220"}} onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}}/>)
-                    :(<div style={{width:56,height:76,borderRadius:6,background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,color:"rgba(255,255,255,.15)"}}>🃏</div>)}
-                    <div style={{flex:1,minWidth:0}}>
-                      <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3,flexWrap:"wrap" as const}}>
-                        <div style={{width:20,height:20,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:700,flexShrink:0,background:`hsl(${hue},25%,10%)`,border:`1px solid hsl(${hue},25%,18%)`,color:`hsl(${hue},40%,55%)`,...M}}>{name.slice(0,2).toUpperCase()}</div>
-                        <span style={{fontSize:11,fontWeight:700,color:"#00cc6a"}}>@{name}</span>
-                        {packObj&&<span style={{fontSize:8,color:"rgba(255,255,255,.3)",padding:"1px 5px",background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:3,...M}}>{packObj.name}</span>}
-                        {timeStr&&<span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:"auto",...M}}>{ago(timeStr)} ago</span>}
-                      </div>
-                      <div style={{fontSize:12,fontWeight:700,color:"#fff",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const}}>{displayTitle}</div>
-                      {pull.grade&&<div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginTop:2,...M}}>{pull.grade}</div>}
-                    </div>
-                    <div style={{textAlign:"right" as const,flexShrink:0}}>
-                      <div style={{fontWeight:800,fontSize:14,color:fmv>0?(win?"#00ff88":"#ff3860"):"#3a5068",...M}}>{fmv>0?$f(fmv):"—"}</div>
-                      {fmv>0&&<div style={{fontSize:9,color:win?"#00cc6a":"#ff3860",marginTop:2,...M}}>{win?"+":""}{$f(diff)}</div>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+               {/* ═══ PULL FEED ═══ */}
+               {data&&view==="feed"&&(
+                 <div style={{flex:1,overflowY:"auto",padding:10,display:"flex",flexDirection:"column",gap:6}}>
+                   <div style={{padding:"6px 2px 10px",display:"flex",alignItems:"center",gap:10}}><span style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:16,color:"#fff"}}>Live Pull Feed</span><span style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>{isPro?`${Math.min(data.recentPulls.length,50)} pulls`:"8 pulls — upgrade for 50"}</span>{!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{marginLeft:"auto",padding:"3px 10px",background:"rgba(0,255,136,.1)",border:"1px solid rgba(0,255,136,.25)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade for 50</button>}</div>
+                   {(isPro ? data.recentPulls.slice(0,50) : data.recentPulls.slice(0,8)).map((pull,_pullIdx)=>{
+                     const name=pull.buyer??pull.user??"anon"; const fmv=pull.fmv??0; const packId=pull.packId??""; const packObj=data.packs.find(p=>p.id===packId);
+                     const packPrice=pull.packPrice??packObj?.price??50; const win=fmv>packPrice,diff=fmv-packPrice;
+                     const hue=name.split("").reduce((a:number,c:string)=>a+c.charCodeAt(0),0)%360;
+                     const displayTitle=pull.title??pull.cardName??pull.packName??"";
+                     const timeStr=pull.txTime??pull.timestamp??""; const cardImg=pull.image??"";
+                     return(
+                       <div key={pull.id} className="feed-card" style={{alignItems:"center",gap:12}}>
+                         {cardImg?(<img src={cardImg} alt="" style={{width:56,height:76,objectFit:"contain",borderRadius:6,flexShrink:0,background:"#0d1220"}} onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}}/>)
+                         :(<div style={{width:56,height:76,borderRadius:6,background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,color:"rgba(255,255,255,.15)"}}>🃏</div>)}
+                         <div style={{flex:1,minWidth:0}}>
+                           <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:3,flexWrap:"wrap" as const}}>
+                             <div style={{width:20,height:20,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:700,flexShrink:0,background:`hsl(${hue},25%,10%)`,border:`1px solid hsl(${hue},25%,18%)`,color:`hsl(${hue},40%,55%)`,...M}}>{name.slice(0,2).toUpperCase()}</div>
+                             <span style={{fontSize:11,fontWeight:700,color:"#00cc6a"}}>@{name}</span>
+                             {packObj&&<span style={{fontSize:8,color:"rgba(255,255,255,.3)",padding:"1px 5px",background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:3,...M}}>{packObj.name}</span>}
+                             {timeStr&&<span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:"auto",...M}}>{ago(timeStr)} ago</span>}
+                           </div>
+                           <div style={{fontSize:12,fontWeight:700,color:"#fff",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const}}>{displayTitle}</div>
+                           {pull.grade&&<div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginTop:2,...M}}>{pull.grade}</div>}
+                         </div>
+                         <div style={{textAlign:"right" as const,flexShrink:0}}>
+                           <div style={{fontWeight:800,fontSize:14,color:fmv>0?(win?"#00ff88":"#ff3860"):"#3a5068",...M}}>{fmv>0?$f(fmv):"—"}</div>
+                           {fmv>0&&<div style={{fontSize:9,color:win?"#00cc6a":"#ff3860",marginTop:2,...M}}>{win?"+":""}{$f(diff)}</div>}
+                         </div>
+                       </div>
+                     );
+                   })}
+                 </div>
+               )}
+             </>
           )}
         </main>
+      </div>
+
+      <div style={{padding:"4px 14px",borderTop:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",textAlign:"center" as const}}>
+        <span style={{fontSize:9,color:"rgba(255,255,255,.3)"}}>For educational purposes only. Not financial advice. Pack outcomes are random. Not affiliated with Courtyard.io.</span>
       </div>
     </div>
   );
