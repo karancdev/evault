@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 export const config = { runtime: 'nodejs' };
 
 const H = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36',
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
   'Accept': 'application/json',
   'Origin': 'https://courtyard.io',
   'Referer': 'https://courtyard.io/',
@@ -17,7 +17,7 @@ const CO={pkmn:0,basketball:1,baseball:2,football:3,soccer:4,sports:5,onepiece:6
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=10');
+  res.setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=30');
 
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     const [cyRes, oddsRes, pullsRes] = await Promise.all([
       fetch('https://api.courtyard.io/index/query/recent-pulls?limit=50', { headers: H }),
       supabase.from('pack_odds_history').select('*').order('recorded_at', { ascending: false }).limit(60),
-      supabase.from('live_pulls').select('*').order('pulled_at', { ascending: false }).limit(500)
+      supabase.from('live_pulls').select('*').order('pulled_at', { ascending: false }).limit(1000)
     ]);
 
     const cyJson = await cyRes.json();
@@ -59,30 +59,37 @@ export default async function handler(req, res) {
       const relevant = historicalPulls.filter(p => p.pack_slug === slug);
       const n = relevant.length;
       
-      const raw_b_ev = base.expected_value || 0;
-      const rawRatio = raw_b_ev / p_price;
+      // 1. The Anchor (Base EV from Courtyard Odds)
+      // If Courtyard's base EV is absurdly high, we cap it at 1.1x price to protect users
+      const rawBaseEv = base.expected_value || 0;
+      const safeBaseEv = Math.min(rawBaseEv, p_price * 1.1); 
       
-      // 🛑 THE PULLD.IO REALITY CHECK (Dampener)
-      // If the API tries to hype the EV to 3x or 4x, we compress it to 1.2x - 1.5x
-      let b_ev = raw_b_ev;
-      if (rawRatio > 1.2) {
-        // Logarithmic compression: A 4.0x ratio becomes roughly 1.35x
-        b_ev = p_price * (1.10 + (Math.log(rawRatio) * 0.18));
-      } else if (rawRatio === 0) {
-        b_ev = p_price * 0.95; // Default safe floor if data is missing
+      let finalCalibratedEv = safeBaseEv;
+
+      if (n > 0) {
+        // 2. The Reality (Actual Average of pulled cards)
+        const actualAvg = relevant.reduce((s, p) => s + (p.fmv_usd || 0), 0) / n;
+        
+        // 3. THE BLEND (Bayesian Weighting)
+        // At 0 pulls, weight is 0% Reality. At 500 pulls, weight is ~90% Reality.
+        const actualWeight = Math.min(n / 500, 0.90); 
+        const baseWeight = 1 - actualWeight;
+
+        // If they are pulling trash (Actual < Base), the remaining EV goes UP.
+        // If they are pulling fire (Actual > Base), the remaining EV goes DOWN.
+        const drift = safeBaseEv - actualAvg;
+        
+        // We blend the safe baseline with the calculated drift based on our sample size
+        finalCalibratedEv = safeBaseEv + (drift * actualWeight);
       }
 
-      let calibratedEv = b_ev;
-
-      if (n > 2) {
-        const avgPull = relevant.reduce((s, p) => s + (p.fmv_usd || 0), 0) / n;
-        const drift = b_ev - avgPull;
-        const confidenceWeight = Math.min(1, n / 50); 
-        calibratedEv = b_ev + (drift * 0.25 * confidenceWeight);
-      }
-
-      const ratio = calibratedEv / p_price;
+      const ratio = finalCalibratedEv / p_price;
       const c2 = cat(slug);
+
+      // Transparency Metrics for the UI
+      let confidence = "LOW";
+      if (n > 250) confidence = "HIGH";
+      else if (n > 50) confidence = "MEDIUM";
 
       return {
         id: slug,
@@ -90,15 +97,14 @@ export default async function handler(req, res) {
         category: c2,
         categoryTitle: CT[c2] ?? c2,
         categoryColor: CC[c2] ?? '#888',
-        categoryOrder: CO[c2] ?? 99,
         price: p_price,
         evRatio: ratio,
-        calEv: calibratedEv, 
+        calEv: finalCalibratedEv, 
         buybackEv: ratio * 0.85,
         winRate: base.win_rate_percent || 0,
         pullCount: n, 
-        hasData: true,
-        signal: ratio >= 1.25 ? { action: '🔥 BUY', score: 6 } : ratio >= 1.05 ? { action: '✅ GOOD', score: 4 } : { action: '🚫 SKIP', score: 2 }
+        confidence: confidence, // Tell the user exactly how much data we have
+        signal: ratio >= 1.15 && n > 10 ? { action: '🔥 BUY', score: 6 } : ratio >= 1.0 ? { action: '✅ GOOD', score: 4 } : { action: '🚫 SKIP', score: 2 }
       };
     });
 
