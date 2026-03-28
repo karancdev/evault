@@ -32,7 +32,7 @@ function sig(ev:number){
 }
 
 // UPGRADED DECISION ENGINE: Includes the "Prove It" rule for < 5 pulls
-function dec(pack:Pack){
+function dec(pack:any){
   const bb=pack.buybackEv, ev=pack.evRatio, dep=pack.depleting, rest=pack.isRestocked;
   const pullCount = pack.pullCount ?? pack.totalPulls ?? 0;
 
@@ -258,15 +258,15 @@ function Spark({packId,trend,color,w=64,h=20,histData}:{packId:string;trend:"up"
   </svg>);
 }
 
-// UPGRADED EV CHART: Supports responsive sizing for Full Page
-function EVChart({pack,histData, w=290, h=88}:{pack:Pack;histData:HistData; w?:number; h?:number}){
+// UPGRADED EV CHART: Supports responsive sizing for Full Page View
+function EVChart({pack,histData, w=290, h=88}:{pack:any;histData:HistData; w?:number; h?:number}){
   const color=evc(pack.evRatio);
   const hist=histData[pack.id];
 
   if(!hist||hist.length<2){
-    return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block"}}>
+    return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block", width:"100%"}}>
       <rect width={w} height={h} fill="none"/>
-      <text x={w/2} y={h/2} textAnchor="middle" fontSize="9" fill="#1e3a50" fontFamily="monospace">
+      <text x={w/2} y={h/2} textAnchor="middle" fontSize="12" fill="#1e3a50" fontFamily="monospace">
         {hist?`1 data point — chart builds over time`:`Loading history...`}
       </text>
       <line x1="0" y1={h/2} x2={w} y2={h/2} stroke="#122038" strokeWidth="1" strokeDasharray="4,4"/>
@@ -284,9 +284,9 @@ function EVChart({pack,histData, w=290, h=88}:{pack:Pack;histData:HistData; w?:n
   const firstT=new Date(hist[0].t);
   const lastT=new Date(hist[hist.length-1].t);
   const fmt=(d:Date)=>d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-  const spanH=Math.max(1, Math.round((lastT.getTime()-firstT.getTime())/3_600_000));
+  const spanH=Math.round((lastT.getTime()-firstT.getTime())/3_600_000);
 
-  return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block",overflow:"visible"}}>
+  return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block",overflow:"visible", width:"100%"}}>
     <defs>
       <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor={color} stopOpacity=".2"/>
@@ -297,12 +297,12 @@ function EVChart({pack,histData, w=290, h=88}:{pack:Pack;histData:HistData; w?:n
     <path d={path+` L${w},${h} L0,${h} Z`} fill={`url(#cg-${pack.id})`}/>
     <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
     <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="3" fill={color}/>
-    <text x="3" y="10" fontSize="7" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mx.toFixed(3)}x</text>
-    <text x="3" y={h-2} fontSize="7" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mn.toFixed(3)}x</text>
-    {by>10&&by<h-10&&<text x={w-30} y={by-3} fontSize="7" fill="rgba(255,255,255,.3)" fontFamily="monospace">1.0x</text>}
-    <text x="3" y={h-2} fontSize="7" fill="rgba(255,255,255,.15)" fontFamily="monospace" dy="-1">{fmt(firstT)}</text>
-    <text x={w-3} y={h-2} fontSize="7" fill="rgba(255,255,255,.15)" fontFamily="monospace" textAnchor="end">{fmt(lastT)}</text>
-    <text x={w/2} y={h-2} fontSize="7" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="middle">{spanH}h</text>
+    <text x="3" y="14" fontSize="10" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mx.toFixed(3)}x</text>
+    <text x="3" y={h-4} fontSize="10" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mn.toFixed(3)}x</text>
+    {by>10&&by<h-10&&<text x={w-40} y={by-4} fontSize="10" fill="rgba(255,255,255,.3)" fontFamily="monospace">1.0x</text>}
+    <text x="3" y={h-4} fontSize="10" fill="rgba(255,255,255,.15)" fontFamily="monospace" dy="-1">{fmt(firstT)}</text>
+    <text x={w-3} y={h-4} fontSize="10" fill="rgba(255,255,255,.15)" fontFamily="monospace" textAnchor="end">{fmt(lastT)}</text>
+    <text x={w/2} y={h-4} fontSize="10" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="middle">{Math.max(1,spanH)}h</text>
   </svg>);
 }
 
@@ -540,7 +540,7 @@ function AlertPanel({
   );
 }
 
-// ─── UPGRADED FULL PAGE PACK DASHBOARD ─────────────────────────────────────────
+// ─── PULLD.IO STYLE FULL PAGE DASHBOARD (Replaces DetailPanel) ──────────────
 function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrade, onToggleAlert}: any){
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
   if(!sel) return null;
@@ -550,13 +550,13 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
   const trueCost=p.price*1.074, cashOut=safeN(p.calEv??p.avgFmv)*0.846;
   const hasAlert=alerts.has(p.id);
 
-  // Filter pulls ONLY for this specific pack
-  const packPulls = allPulls.filter((pull: any) => pull.packId === p.id);
+  // We use the actual historical pulls passed from the new pulls.js backend
+  const packPulls = p.recentHistory || [];
 
   return (
     <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
       
-      {/* 1. Header Navigation (Always visible) */}
+      {/* Header Navigation */}
       <div style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
         <button onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>
           ← Back to All Packs
@@ -574,12 +574,11 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
         </a>
       </div>
 
-      {/* 2. Free User Lock Screen */}
       {!isPro ? (
         <div style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14, padding:40, textAlign:"center" as const}}>
           <div style={{fontWeight:800, fontSize:24, color:"#fff"}}>Full Analysis is Pro</div>
           <div style={{fontSize:14, color:"rgba(255,255,255,.3)", maxWidth:300, lineHeight:1.6}}>
-            Unlock Buyback EV, Decision Engine, full screen EV history charts, fee breakdown, and push alerts for this pack.
+            Unlock Buyback EV, Decision Engine, full screen EV history charts, fee breakdown, and deep pull history.
           </div>
           {([
             {e:"🎯",t:"Buyback EV",d:"Real cash after ALL fees"},
@@ -603,10 +602,8 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           <div style={{fontSize:10,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>First 100 users · Cancel anytime · Secure checkout</div>
         </div>
       ) : (
-        /* 3. Pro User Full Dashboard */
         <div style={{padding:"24px", maxWidth:1200, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:24}}>
           
-          {/* Top Stats Grid */}
           <div style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
             <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>SIGNAL</div>
@@ -630,7 +627,6 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
             </div>
           </div>
 
-          {/* Massive Chart & Fee Breakdown */}
           <div style={{display:"grid", gridTemplateColumns:"2fr 1fr", gap:16}}>
             <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20}}>
               <h3 style={{fontSize:14, fontWeight:800, color:"#fff", marginBottom:20, ...M}}>EV RATIO TREND</h3>
@@ -650,7 +646,6 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
                  <div style={{display:"flex", justifyContent:"space-between", color:bbC, fontWeight:800, fontSize:18}}><span>CASH IN HAND</span><span>{$f(cashOut)}</span></div>
                </div>
                
-               {/* Pool Health Snippet */}
                {(p.highValuePct!=null||p.oddsConfidence!=null)&&(
                   <div style={{marginTop:24, paddingTop:24, borderTop:"1px solid rgba(255,255,255,.05)"}}>
                     <h3 style={{fontSize:12, fontWeight:800, color:"rgba(255,255,255,.4)", marginBottom:12, ...M}}>POOL HEALTH</h3>
@@ -665,25 +660,27 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
             </div>
           </div>
 
-          {/* 4. Pack Specific Pull Feed */}
+          {/* Deep Pack Specific Pull Feed */}
           <div>
-             <h3 style={{fontSize:18, fontWeight:800, color:"#fff", marginBottom:16, borderBottom:"1px solid rgba(255,255,255,.1)", paddingBottom:12}}>Live Pulls for {p.name}</h3>
+             <div style={{display:"flex", alignItems:"center", gap:8, marginBottom:16}}>
+                <h3 style={{fontSize:18, fontWeight:800, color:"#fff", margin:0}}>Recently Pulled from {p.name}</h3>
+             </div>
+
              {packPulls.length === 0 ? (
-               <div style={{padding:40, textAlign:"center", color:"rgba(255,255,255,.4)", background:"#0d1220", borderRadius:12, border:"1px solid rgba(255,255,255,.05)", ...M}}>No recent pulls recorded for this pack in the live buffer.</div>
+               <div style={{padding:40, textAlign:"center", color:"rgba(255,255,255,.4)", background:"#0d1220", borderRadius:12, border:"1px solid rgba(255,255,255,.05)", ...M}}>No recent pulls recorded for this pack in the database yet.</div>
              ) : (
                <div style={{display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(350px, 1fr))", gap:12}}>
                   {packPulls.map((pull: any) => {
                     const win = pull.fmv > p.price;
                     return (
-                      <div key={pull.id} style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:10, padding:12, display:"flex", gap:12, alignItems:"center"}}>
-                        <img src={pull.image || packImg(p.id)} alt="" style={{width:48, height:64, objectFit:"contain", borderRadius:4, background:"#060608"}} onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}} />
+                      <div key={pull.id} style={{background:"#0a0e16", border:"1px solid rgba(255,255,255,.05)", borderRadius:8, padding:12, display:"flex", gap:16, alignItems:"center"}}>
+                        <img src={pull.image || packImg(p.id)} alt="" style={{width:40, height:56, objectFit:"contain", borderRadius:4, background:"#060608"}} onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}} />
                         <div style={{flex:1}}>
-                          <div style={{fontSize:10, color:"#00cc6a", ...M, marginBottom:4}}>@{pull.buyer} · {ago(pull.txTime)}</div>
-                          <div style={{fontSize:13, fontWeight:700, color:"#fff", lineHeight:1.3}}>{pull.title}</div>
-                        </div>
-                        <div style={{textAlign:"right"}}>
-                          <div style={{fontSize:16, fontWeight:800, color:win?"#00ff88":"#ff3860", ...M}}>{$f(pull.fmv)}</div>
-                          <div style={{fontSize:10, color:win?"rgba(0,255,136,.5)":"rgba(255,56,96,.5)", ...M}}>{win?"+":""}{$f(pull.fmv - p.price)}</div>
+                          <div style={{fontSize:13, fontWeight:700, color:"#fff", marginBottom:6, lineHeight:1.2}}>{pull.title || "Mystery Card"}</div>
+                          <div style={{display:"flex", gap:8, alignItems:"center"}}>
+                            <span style={{fontSize:11, color:"#00ff88", fontWeight:800, ...M}}>{$f(pull.fmv)}</span>
+                            <span style={{fontSize:10, color:"rgba(255,255,255,.3)", ...M}}>{ago(pull.txTime)}</span>
+                          </div>
                         </div>
                       </div>
                     );
@@ -691,6 +688,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
                </div>
              )}
           </div>
+
         </div>
       )}
     </div>
@@ -725,7 +723,6 @@ function Dashboard(){
   const {openSignIn} = useClerk();
   const isPro = !!(user?.publicMetadata?.plan && user.publicMetadata.plan !== 'free');
   
-  // DEFAULT SORT NOW PRIORITIZES TRUSTED DECISIONS OVER RAW EV
   const [sort,setSort]         =useState<"ev"|"bb"|"decision"|"wr"|"price">("decision");
   const [showUpgrade,setShowUpgrade] = useState(false);
   const [tab,setTab]           =useState("all");
@@ -857,30 +854,23 @@ function Dashboard(){
     return m[c]??c.charAt(0).toUpperCase()+c.slice(1);
   };
   
-  // UPGRADED SORTING: Send "GATHERING DATA" to the absolute bottom of the list
   const decScore=(p:Pack)=>{
     const d=dec(p);
     if(d.action.includes("GATHERING")) return -1;
     return d.action.includes("STRONG")?6:d.action.includes("✅")?5:d.action.includes("⚡")?4:d.action.includes("MAYBE")?3:d.action.includes("WAIT")?2:1;
   };
   
+  // UPGRADED SORTING: Forces "GATHERING DATA" to the bottom
   const rows:Pack[]=data?[...data.packs].filter(p=>tab==="all"||p.category===tab).filter(p=>flt==="pos"?p.evRatio>=1:flt==="neg"?p.evRatio<1:true).sort((a,b)=>{
-    if (sort==="decision") return decScore(b)-decScore(a);
-    if (sort==="ev") {
-        const scoreA = decScore(a) < 0 ? -100 : a.evRatio;
-        const scoreB = decScore(b) < 0 ? -100 : b.evRatio;
-        return scoreB - scoreA;
-    }
-    if (sort==="bb") {
-        const scoreA = decScore(a) < 0 ? -100 : a.buybackEv;
-        const scoreB = decScore(b) < 0 ? -100 : b.buybackEv;
-        return scoreB - scoreA;
-    }
-    if (sort==="wr") return b.winRate-a.winRate;
+    const scoreA = decScore(a);
+    const scoreB = decScore(b);
+    if (sort==="decision") return scoreB - scoreA;
+    if (sort==="ev") return (scoreB<0?-100:b.evRatio) - (scoreA<0?-100:a.evRatio);
+    if (sort==="bb") return (scoreB<0?-100:b.buybackEv) - (scoreA<0?-100:a.buybackEv);
+    if (sort==="wr") return (scoreB<0?-100:b.winRate) - (scoreA<0?-100:a.winRate);
     return a.price-b.price;
   }):[];
 
-  // HERO BOX FIX: Only show packs that have at least 5 pulls as the "Best Pack"
   const verifiedPacks = data?.packs.filter(p => (p.pullCount ?? 0) >= 5 && p.evRatio >= 1).sort((a,b) => b.evRatio - a.evRatio) || [];
   const best = verifiedPacks.length > 0 ? verifiedPacks[0] : data?.packs[0];
 
@@ -977,7 +967,6 @@ function Dashboard(){
         <main style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
 
-          {/* If a pack is selected, render the FULL PAGE View instead of the Grid */}
           {sel ? (
              <FullPackPage sel={sel} isPro={isPro} alerts={alerts} histData={histData} allPulls={data?.recentPulls || []} onClose={()=>setSel(null)} onUpgrade={()=>setShowUpgrade(true)} onToggleAlert={toggleAlert} />
           ) : (
@@ -1036,7 +1025,6 @@ function Dashboard(){
                          const catC=CAT_COLOR[pack.category]??"#888";
                          const isGathering = d.action.includes("GATHERING");
                          
-                         // If Gathering Data, fade out the EV colors to stop hyping it
                          const evColor2 = isGathering ? "#3a5068" : evc(pack.evRatio);
                          const bbC = isGathering ? "#3a5068" : (pack.buybackEv>=1?"#00ff88":"#ff3860");
                          const conf = pack.confidence || (pack.pullCount && pack.pullCount >= 50 ? 'HIGH' : pack.pullCount && pack.pullCount >= 15 ? 'MEDIUM' : 'LOW');
