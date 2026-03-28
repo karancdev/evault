@@ -3,34 +3,40 @@ export const config = { runtime: 'nodejs' };
 export default async function handler(req, res) {
   if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
 
-  try {
-    // We are using the EXACT URL and ID from your working browser screenshot
-    const packId = "pkmn-pro-pack";
-    const pullReq = await fetch(`https://api.courtyard.io/recent-pulls?limit=10&vendingMachineIds=${packId}`, {
+  const packId = "pkmn-pro-pack";
+  const query = `?limit=5&vendingMachineIds=${packId}`;
+  
+  // We will test both the API subdomain and the Main domain's API folder
+  const targets = [
+    `https://api.courtyard.io/recent-pulls${query}`,
+    `https://courtyard.io/api/recent-pulls${query}`
+  ];
+
+  const results = [];
+
+  for (const url of targets) {
+    try {
+      const response = await fetch(url, {
         headers: { 
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
             'Referer': 'https://courtyard.io/',
             'Accept': 'application/json'
         }
-    });
-    
-    if (!pullReq.ok) {
-        const errText = await pullReq.text();
-        return res.status(pullReq.status).json({ 
-            error: "Still blocked or not found", 
-            status: pullReq.status,
-            raw_response: errText.slice(0, 200) 
-        });
+      });
+      
+      const status = response.status;
+      let data = null;
+      if (status === 200) data = await response.json();
+
+      results.push({ url, status, data: data ? "SUCCESS: DATA CAPTURED" : "FAILED" });
+      if (data) break; // If we find it, stop searching
+    } catch (e) {
+      results.push({ url, error: e.message });
     }
-
-    const pullData = await pullReq.json();
-
-    return res.status(200).json({
-      message: `🔥 SUCCESS: Captured the last 10 pulls for ${packId} 🔥`,
-      raw_data: pullData
-    });
-
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
   }
+
+  return res.status(200).json({
+    message: "🔍 PATH FINDER RESULTS",
+    results: results
+  });
 }
