@@ -18,9 +18,9 @@ export default async function handler(req, res) {
     const vms = listData.vendingMachines ?? [];
     const toInsert = [];
 
-    // Scan top 25 packs (usually where the best EV is)
+    // Scan top 25 packs (highest traffic ones)
     for (const vm of vms.slice(0, 25)) {
-      if (Date.now() - startTime > 9000) break; // Hard stop at 9s to prevent Vercel error
+      if (Date.now() - startTime > 9000) break; 
 
       try {
         const r = await fetch(`https://api.courtyard.io/vending-machines/${vm.id}`, {
@@ -28,16 +28,23 @@ export default async function handler(req, res) {
         });
 
         if (!r.ok) continue;
-        const d = await r.json();
+        const rawJson = await r.json();
         
-        // Calculate Win Rate & High Bucket Logic
+        // Courtyard sometimes nests data inside a 'vendingMachine' object
+        const d = rawJson.vendingMachine ?? rawJson;
+        
+        // FIX: Extract EV using multiple possible field names
+        const ev = d.averageItemValue ?? d.average_item_value ?? d.expectedValue ?? 0;
+        
+        // FIX: Extract Odds
         let winRate = 0, highBucket = 0;
         const odds = d.odds ?? d.buckets ?? [];
         const packPrice = parseFloat(vm.price?.toString().replace(/[^0-9.]/g, '') || '50');
 
         if (Array.isArray(odds)) {
           odds.forEach((b) => {
-            const min = parseFloat((b.label||b.range||"0").split('-')[0].replace(/[^0-9.]/g, ''));
+            const label = (b.label || b.range || "0").toLowerCase();
+            const min = parseFloat(label.split('-')[0].replace(/[^0-9.]/g, ''));
             const prob = parseFloat(b.percentage || b.probability || '0');
             if (min >= packPrice) winRate += prob;
             if (min >= 50) highBucket += prob;
@@ -46,18 +53,21 @@ export default async function handler(req, res) {
 
         toInsert.push({
           pack_slug: vm.id,
-          win_rate_percent: winRate,
-          bucket_high_percent: highBucket,
-          expected_value: parseFloat(d.average_item_value || '0'),
+          win_rate_percent: parseFloat(winRate || 0),
+          bucket_high_percent: parseFloat(highBucket || 0),
+          expected_value: parseFloat(ev || 0),
           recorded_at: new Date().toISOString()
         });
 
-        await new Promise(res => setTimeout(res, 100)); // 100ms stealth delay
+        await new Promise(res => setTimeout(res, 100)); 
 
       } catch (e) { console.error("Skip", vm.id); }
     }
 
-    if (toInsert.length > 0) await supabase.from('pack_odds_history').insert(toInsert);
+    if (toInsert.length > 0) {
+      const { error } = await supabase.from('pack_odds_history').insert(toInsert);
+      if (error) throw error;
+    }
 
     return res.status(200).json({ success: true, count: toInsert.length, time: `${(Date.now()-startTime)/1000}s` });
   } catch (err) { return res.status(500).json({ error: err.message }); }
