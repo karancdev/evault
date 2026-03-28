@@ -3,40 +3,30 @@ export const config = { runtime: 'nodejs' };
 export default async function handler(req, res) {
   if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
 
-  const packId = "pkmn-pro-pack";
-  const query = `?limit=5&vendingMachineIds=${packId}`;
-  
-  // We will test both the API subdomain and the Main domain's API folder
-  const targets = [
-    `https://api.courtyard.io/recent-pulls${query}`,
-    `https://courtyard.io/api/recent-pulls${query}`
-  ];
-
-  const results = [];
-
-  for (const url of targets) {
-    try {
-      const response = await fetch(url, {
+  try {
+    // USING THE EXACT URL YOU FOUND
+    const targetUrl = 'https://api.courtyard.io/index/query/recent-pulls?limit=3&vendingMachineIds=pkmn-pro-pack';
+    
+    const pullReq = await fetch(targetUrl, {
         headers: { 
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
             'Referer': 'https://courtyard.io/',
             'Accept': 'application/json'
         }
-      });
-      
-      const status = response.status;
-      let data = null;
-      if (status === 200) data = await response.json();
-
-      results.push({ url, status, data: data ? "SUCCESS: DATA CAPTURED" : "FAILED" });
-      if (data) break; // If we find it, stop searching
-    } catch (e) {
-      results.push({ url, error: e.message });
+    });
+    
+    if (!pullReq.ok) {
+        return res.status(pullReq.status).json({ error: "Blocked", status: pullReq.status });
     }
-  }
 
-  return res.status(200).json({
-    message: "🔍 PATH FINDER RESULTS",
-    results: results
-  });
+    const pullData = await pullReq.json();
+
+    return res.status(200).json({
+      message: "🔥 FIREHOSE TAPPED SUCCESSFULLY 🔥",
+      data_structure: pullData
+    });
+
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 }
