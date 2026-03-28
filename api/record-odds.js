@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 export const config = { runtime: 'nodejs' };
 
 export default async function handler(req, res) {
+  const startTime = Date.now();
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
 
@@ -11,25 +12,23 @@ export default async function handler(req, res) {
     });
     const listData = await listReq.json();
     const vms = listData.vendingMachines ?? [];
-    
     const toInsert = [];
-    const debugLogs = []; // We will echo this to the screen
 
-    for (const vm of vms.slice(0, 5)) { // Just 5 packs to test fast
+    // Scanning the top 25 active packs
+    for (const vm of vms.slice(0, 25)) {
+      if (Date.now() - startTime > 8500) break; // Safety kill-switch for Vercel 10s limit
+      
       try {
         const r = await fetch(`https://api.courtyard.io/vending-machines/${vm.id}`);
         if (!r.ok) continue;
         
         const packData = await r.json();
-        
-        // Let's grab the price strictly from the detail page to be safe
         const packPrice = parseFloat(packData.saleDetails?.salePriceUsd || vm.price || 0);
         
         let calculatedEv = 0;
         let winRate = 0;
         let highBucket = 0;
 
-        // The exact path we saw in your X-Ray
         const buckets = packData.odds?.buckets || [];
         
         if (buckets.length > 0) {
@@ -41,29 +40,21 @@ export default async function handler(req, res) {
             if (min >= packPrice) winRate += prob;
             if (min >= 50) highBucket += prob;
             
+            // True EV Math
             calculatedEv += ((min + max) / 2) * prob;
           });
         }
 
-        const record = {
+        toInsert.push({
           pack_slug: vm.id,
           win_rate_percent: winRate,
           bucket_high_percent: highBucket,
           expected_value: calculatedEv,
           recorded_at: new Date().toISOString()
-        };
-        
-        toInsert.push(record);
-        
-        // Save exactly what we found so you can see it on screen
-        debugLogs.push({
-            id: vm.id,
-            price_found: packPrice,
-            buckets_found: buckets.length,
-            ev_calculated: calculatedEv
         });
 
-        await new Promise(res => setTimeout(res, 200)); 
+        // 150ms delay to keep Cloudflare happy
+        await new Promise(res => setTimeout(res, 150)); 
       } catch (e) { console.error("Skip", vm.id); }
     }
 
@@ -71,12 +62,7 @@ export default async function handler(req, res) {
       await supabase.from('pack_odds_history').insert(toInsert);
     }
 
-    // ECHO THE LOGS TO THE SCREEN
-    return res.status(200).json({ 
-        success: true, 
-        message: "Check the debug_logs below to see the math!",
-        debug_logs: debugLogs
-    });
+    return res.status(200).json({ success: true, count: toInsert.length, status: "PRODUCTION_RUN_COMPLETE" });
 
   } catch (err) { return res.status(500).json({ error: err.message }); }
 }
