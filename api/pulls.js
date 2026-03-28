@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 export const config = { runtime: 'nodejs' };
 
-// api/pulls.js — PackPulse Hybrid Engine v7 (Deep History)
 const H={'User-Agent':'Mozilla/5.0','Accept':'application/json','Origin':'https://courtyard.io','Referer':'https://courtyard.io/'};
 const SB='https://mhsbszeeepiqfypyejys.supabase.co';
 const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
@@ -30,7 +29,7 @@ function buildSignal(evRatio, buybackEv, pullCount, confidence) {
   const lowData = confidence === 'LOW';
   const bb = buybackEv;
   
-  if (pullCount < 5) return { action: '⏳ GATHERING DATA', reason: `Needs real pulls to verify.`, score: 1 };
+  if (pullCount < 5) return { action: '⏳ GATHERING DATA', reason: `Courtyard claims an EV of ${evRatio.toFixed(2)}x, but we need real pulls to verify.`, score: 1 };
 
   const strongBuyThreshold = lowData ? 1.5 : 1.35;
   const buyThreshold       = lowData ? 1.2 : 1.10;
@@ -53,8 +52,8 @@ export default async function handler(req, res) {
       fetch('https://api.courtyard.io/vending-machines',{headers:H}),
       fetch('https://api.courtyard.io/index/query/recent-pulls?limit=50',{headers:H}),
       fetch(`${SB}/rest/v1/pack_odds_history?select=pack_slug,expected_value,win_rate_percent,recorded_at&order=recorded_at.desc&limit=200`,{headers:dbH}),
-      // Fetching deep pull history
-      fetch(`${SB}/rest/v1/live_pulls?select=pack_slug,fmv_usd,title,pulled_at,collectible_id&fmv_usd=gt.0&limit=3000&order=pulled_at.desc`,{headers:dbH}),
+      // Fetching up to 2000 pulls so every pack has deep history
+      fetch(`${SB}/rest/v1/live_pulls?select=pack_slug,fmv_usd,title,pulled_at,collectible_id&fmv_usd=gt.0&limit=2000&order=pulled_at.desc`,{headers:dbH}),
     ]);
 
     const vms = vmRes.ok ? (await vmRes.json()).vendingMachines??[] : [];
@@ -71,15 +70,11 @@ export default async function handler(req, res) {
       if(!pullsByPack[r.pack_slug]) { pullsByPack[r.pack_slug] = []; historyByPack[r.pack_slug] = []; }
       pullsByPack[r.pack_slug].push(r.fmv_usd);
       
-      // Save the last 20 actual pulls for this specific pack to show in the UI
+      // Store the last 20 deep historical pulls per pack to send to the new UI
       if (historyByPack[r.pack_slug].length < 20) {
-        historyByPack[r.pack_slug].push({
-            id: r.collectible_id,
-            title: r.title,
-            fmv: r.fmv_usd,
-            txTime: r.pulled_at,
-            buyer: 'Verified Pull'
-        });
+          historyByPack[r.pack_slug].push({
+              id: r.collectible_id, title: r.title, fmv: r.fmv_usd, txTime: r.pulled_at, buyer: 'Verified Pull'
+          });
       }
     }
 
@@ -115,7 +110,7 @@ export default async function handler(req, res) {
         id, name: vm.title ?? vm.name ?? id, category: cat, categoryTitle: CAT_TITLE[cat] ?? cat,
         categoryColor: CAT_COLOR[cat] ?? '#888', price: packPrice, evRatio, buybackEv,
         calEv: evRatio * packPrice, winRate, pullCount, confidence, hasData: true, signal,
-        recentHistory: historyByPack[id] || [] // Passes deep history to React
+        recentHistory: historyByPack[id] || [] // Passing deep history to React
       });
     }
 
