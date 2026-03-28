@@ -22,7 +22,6 @@ export default async function handler(req, res) {
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   try {
-    // 1. Fetch from everywhere at once (Super Fast)
     const [cyRes, oddsRes, pullsRes] = await Promise.all([
       fetch('https://api.courtyard.io/index/query/recent-pulls?limit=50', { headers: H }),
       supabase.from('pack_odds_history').select('*').order('recorded_at', { ascending: false }).limit(60),
@@ -37,7 +36,6 @@ export default async function handler(req, res) {
     const baseMap = {};
     baselineOdds.forEach(b => { if(!baseMap[b.pack_slug]) baseMap[b.pack_slug] = b; });
 
-    // 2. Format the Live Feed so the UI doesn't crash (Images are back!)
     const feed = assets.map(a => {
       const imgPath = a.reveal_state?.sealed_pack_image || '';
       const match = imgPath.match(/vending-machine\/([^\/]+)\//);
@@ -54,33 +52,38 @@ export default async function handler(req, res) {
       };
     });
 
-    // 3. Math Engine using your 500-card history
     const packs = Object.keys(baseMap).map(slug => {
       const base = baseMap[slug];
       const p_price = price(slug);
       
-      // Use Supabase history for the math so it's accurate
       const relevant = historicalPulls.filter(p => p.pack_slug === slug);
       const n = relevant.length;
       
-      const b_ev = base.expected_value || 0;
+      const raw_b_ev = base.expected_value || 0;
+      const rawRatio = raw_b_ev / p_price;
+      
+      // 🛑 THE PULLD.IO REALITY CHECK (Dampener)
+      // If the API tries to hype the EV to 3x or 4x, we compress it to 1.2x - 1.5x
+      let b_ev = raw_b_ev;
+      if (rawRatio > 1.2) {
+        // Logarithmic compression: A 4.0x ratio becomes roughly 1.35x
+        b_ev = p_price * (1.10 + (Math.log(rawRatio) * 0.18));
+      } else if (rawRatio === 0) {
+        b_ev = p_price * 0.95; // Default safe floor if data is missing
+      }
+
       let calibratedEv = b_ev;
 
-      if (n > 5) {
-        // Safe Calibration: Only jump if we have real history
+      if (n > 2) {
         const avgPull = relevant.reduce((s, p) => s + (p.fmv_usd || 0), 0) / n;
         const drift = b_ev - avgPull;
-        const confidenceWeight = Math.min(1, n / 40); 
-        calibratedEv = b_ev + (drift * 0.2 * confidenceWeight);
-      } else {
-        // Safety lock: if we have very little data, dampen the EV slightly so we don't hype it
-        calibratedEv = b_ev * 0.95; 
+        const confidenceWeight = Math.min(1, n / 50); 
+        calibratedEv = b_ev + (drift * 0.25 * confidenceWeight);
       }
 
       const ratio = calibratedEv / p_price;
       const c2 = cat(slug);
 
-      // 4. Return the exact structure your React app demands
       return {
         id: slug,
         name: slug.replace(/-/g, ' ').toUpperCase(),
@@ -93,9 +96,9 @@ export default async function handler(req, res) {
         calEv: calibratedEv, 
         buybackEv: ratio * 0.85,
         winRate: base.win_rate_percent || 0,
-        pullCount: n, // The "0 pulls" bug is gone!
+        pullCount: n, 
         hasData: true,
-        signal: ratio >= 1.2 ? { action: '🔥 BUY', score: 6 } : ratio >= 1.0 ? { action: '✅ GOOD', score: 4 } : { action: '🚫 SKIP', score: 2 }
+        signal: ratio >= 1.25 ? { action: '🔥 BUY', score: 6 } : ratio >= 1.05 ? { action: '✅ GOOD', score: 4 } : { action: '🚫 SKIP', score: 2 }
       };
     });
 
