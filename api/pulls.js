@@ -6,11 +6,34 @@ const SB='https://mhsbszeeepiqfypyejys.supabase.co';
 const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
 const BB=0.9*0.94; 
 
-function priceFromSlug(id){if(id.includes('basic'))return 10;if(id.includes('starter'))return 25;if(id.includes('pro'))return 50;if(id.includes('ultra'))return 75;if(id.includes('master'))return 100;if(id.includes('platinum'))return 200;if(id.includes('diamond'))return 500;if(id.includes('legend'))return 500;if(id.includes('lucky'))return 50;if(id.includes('premier'))return 500;if(id.includes('bronze'))return 50;if(id.includes('silver'))return 100;if(id.includes('modern'))return 50;if(id.includes('comic-pro'))return 100;if(id.includes('psa'))return 100;return 50;}
+// 🛑 CRITICAL FIX: Accurate Courtyard Pricing Match
+function getPrice(vm, id) {
+  // 1. If Courtyard API gives us the exact real price, use it immediately
+  if (vm.price) return vm.price;
+  if (vm.packPrice) return vm.packPrice;
+  
+  // 2. Otherwise, use accurate fallback pricing matching Courtyard's live website
+  const slug = id.toLowerCase();
+  if(slug.includes('legend')) return 2500;   // Fixed from 500
+  if(slug.includes('diamond')) return 1000;  // Fixed from 500
+  if(slug.includes('platinum')) return 200;
+  if(slug.includes('master')) return 100;
+  if(slug.includes('ultra')) return 75;
+  if(slug.includes('pro')) return 50;
+  if(slug.includes('starter')) return 25;
+  if(slug.includes('basic')) return 10;
+  if(slug.includes('silver')) return 100;
+  if(slug.includes('bronze')) return 50;
+  if(slug.includes('modern')) return 50;
+  if(slug.includes('lucky')) return 50;
+  if(slug.includes('psa')) return 100;
+  if(slug.includes('comic-pro')) return 100;
+  return 50; // default fallback
+}
+
 function catFromSlug(id){if(id.startsWith('pkmn'))return'pkmn';if(id.startsWith('basketball'))return'basketball';if(id.startsWith('baseball'))return'baseball';if(id.startsWith('football'))return'football';if(id.startsWith('soccer'))return'soccer';if(id.startsWith('sports'))return'sports';if(id.startsWith('onepiece'))return'onepiece';if(id.startsWith('wildcard'))return'wildcard';if(id.startsWith('hockey'))return'hockey';if(id.includes('mtg')||id.includes('magic')||id.includes('modern')||id.includes('comic')||id.includes('bronze')||id.includes('silver')||id.includes('age'))return'tcg';if(id.includes('watch'))return'watches';if(id.includes('lucky'))return'lucky';if(id.includes('psa'))return'sports';return'sports';}
 const CAT_TITLE={pkmn:'Pokémon',basketball:'Basketball',baseball:'Baseball',football:'Football',soccer:'Soccer',sports:'Sports',onepiece:'One Piece',wildcard:'Wildcard',hockey:'Hockey',tcg:'TCG / Comics',watches:'Watches',lucky:'Lucky'};
 const CAT_COLOR={pkmn:'#FFD700',basketball:'#FF6B35',baseball:'#4ECDC4',football:'#45B7D1',soccer:'#96CEB4',sports:'#FECA57',onepiece:'#FF6B6B',wildcard:'#A29BFE',hockey:'#74B9FF',tcg:'#6C5CE7',watches:'#DDA0DD',lucky:'#00CEC9'};
-const CAT_ORDER={pkmn:0,basketball:1,baseball:2,football:3,soccer:4,sports:5,onepiece:6,wildcard:7,hockey:8,tcg:9,watches:10,lucky:11};
 
 function slugFromAsset(a){const img=a.reveal_state?.sealed_pack_image??'';const m=img.match(/vending-machine\/([^\/]+)\/resources/);return m?.[1]??null;}
 
@@ -52,7 +75,6 @@ export default async function handler(req, res) {
       fetch('https://api.courtyard.io/vending-machines',{headers:H}),
       fetch('https://api.courtyard.io/index/query/recent-pulls?limit=50',{headers:H}),
       fetch(`${SB}/rest/v1/pack_odds_history?select=pack_slug,expected_value,win_rate_percent,recorded_at&order=recorded_at.desc&limit=200`,{headers:dbH}),
-      // Fetching up to 2000 pulls so every pack has deep history
       fetch(`${SB}/rest/v1/live_pulls?select=pack_slug,fmv_usd,title,pulled_at,collectible_id&fmv_usd=gt.0&limit=2000&order=pulled_at.desc`,{headers:dbH}),
     ]);
 
@@ -70,7 +92,6 @@ export default async function handler(req, res) {
       if(!pullsByPack[r.pack_slug]) { pullsByPack[r.pack_slug] = []; historyByPack[r.pack_slug] = []; }
       pullsByPack[r.pack_slug].push(r.fmv_usd);
       
-      // Store the last 20 deep historical pulls per pack to send to the new UI
       if (historyByPack[r.pack_slug].length < 20) {
           historyByPack[r.pack_slug].push({
               id: r.collectible_id, title: r.title, fmv: r.fmv_usd, txTime: r.pulled_at, buyer: 'Verified Pull'
@@ -90,7 +111,10 @@ export default async function handler(req, res) {
     for(const vm of vms) {
       const id = vm.id;
       if(!id) continue;
-      const packPrice = priceFromSlug(id);
+      
+      // CRITICAL UPDATE: Gets the accurate real-world price
+      const packPrice = getPrice(vm, id);
+      
       const odds  = oddsMap[id];
       const pulls = pullStats[id];
       const oddsEvDollars = odds ? parseFloat(odds.expected_value) : 0;
@@ -110,7 +134,7 @@ export default async function handler(req, res) {
         id, name: vm.title ?? vm.name ?? id, category: cat, categoryTitle: CAT_TITLE[cat] ?? cat,
         categoryColor: CAT_COLOR[cat] ?? '#888', price: packPrice, evRatio, buybackEv,
         calEv: evRatio * packPrice, winRate, pullCount, confidence, hasData: true, signal,
-        recentHistory: historyByPack[id] || [] // Passing deep history to React
+        recentHistory: historyByPack[id] || [] 
       });
     }
 
@@ -118,7 +142,7 @@ export default async function handler(req, res) {
       const s = slugFromAsset(a) ?? '';
       return {
         id: a.collectible_id ?? Math.random().toString(36).slice(2), buyer: a.owner?.username ?? 'anon',
-        packId: s, packPrice: priceFromSlug(s), fmv: Number(a.fmv_estimate_usd ?? 0),
+        packId: s, packPrice: getPrice({}, s), fmv: Number(a.fmv_estimate_usd ?? 0),
         title: a.title ?? '', image: a.cropped_image ?? a.image ?? '', txTime: a.tx_time ?? '',
       };
     }).filter(p => p.fmv > 0);
