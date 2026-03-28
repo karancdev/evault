@@ -1,46 +1,35 @@
 export const config = { runtime: 'nodejs' };
 
 export default async function handler(req, res) {
-  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
   try {
-    // 1. Fetch Main List (This usually works)
-    const listReq = await fetch('https://api.courtyard.io/vending-machines', {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
-    });
-    
-    if (!listReq.ok) return res.status(200).json({ error: "Main list blocked" });
-    
+    // 1. Get the first pack ID
+    const listReq = await fetch('https://api.courtyard.io/vending-machines');
     const listData = await listReq.json();
-    const firstPack = listData.vendingMachines?.[0];
+    const packId = listData.vendingMachines[0].id;
 
-    if (!firstPack) return res.status(200).json({ error: "No packs found" });
+    // 2. Test the 3 most likely URLs based on your frontend code
+    const urlsToTest = [
+      `https://api.courtyard.io/vending-machines/${packId}`, // Plural
+      `https://api.courtyard.io/configs/vending-machine/${packId}`, // Configs path
+      `https://api.courtyard.io/vending-machine/${packId}/odds` // Direct odds path
+    ];
 
-    // 2. Fetch ONE pack to capture the exact Cloudflare Block message
-    const packReq = await fetch(`https://api.courtyard.io/vending-machine/${firstPack.id}`, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
-        'Accept': 'application/json'
-      }
-    });
+    const results = {};
 
-    const status = packReq.status;
-    const responseText = await packReq.text(); // Get the raw HTML/JSON
-
-    // 3. Output the exact block reason to your screen
-    if (!packReq.ok) {
-      return res.status(200).json({
-        status: "HARD_BLOCKED",
-        http_code: status,
-        error_message: responseText.slice(0, 300) // Show the first 300 characters of the block
+    for (const url of urlsToTest) {
+      const req = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
       });
+      results[url] = {
+        status: req.status,
+        response: (await req.text()).slice(0, 100) // First 100 chars
+      };
     }
 
     return res.status(200).json({
-      status: "SUCCESS! WE GOT IN.",
-      data_preview: responseText.slice(0, 200)
+      message: "Checking for the correct API spelling...",
+      pack_tested: packId,
+      results: results
     });
 
   } catch (err) {
