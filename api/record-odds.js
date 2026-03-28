@@ -1,60 +1,33 @@
-import { createClient } from '@supabase/supabase-js';
 export const config = { runtime: 'nodejs' };
 
-const AGENTS = ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'];
-
 export default async function handler(req, res) {
-  const startTime = Date.now();
-  const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
-  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
+  const cronSecret = process.env.CRON_SECRET || '';
+  if (req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
 
   try {
-    const listReq = await fetch('https://api.courtyard.io/vending-machines', { headers: { 'User-Agent': AGENTS[0] } });
+    // 1. Get the list to find a pack ID
+    const listReq = await fetch('https://api.courtyard.io/vending-machines', {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+    });
     const listData = await listReq.json();
-    const vms = listData.vendingMachines ?? [];
-    const toInsert = [];
+    const firstPackId = listData.vendingMachines[0].id;
 
-    for (const vm of vms.slice(0, 25)) {
-      if (Date.now() - startTime > 9000) break; 
-      try {
-        const r = await fetch(`https://api.courtyard.io/vending-machines/${vm.id}`, {
-          headers: { 'User-Agent': AGENTS[Math.floor(Math.random() * AGENTS.length)], 'Referer': 'https://courtyard.io/' }
-        });
-        if (!r.ok) continue;
-        const rawJson = await r.json();
-        
-        // Deep data extraction to handle Courtyard's new structure
-        const d = rawJson.vendingMachine ?? rawJson;
-        const ev = d.averageItemValue ?? d.average_item_value ?? d.expectedValue ?? 0;
-        
-        let winRate = 0, highB = 0;
-        const odds = d.odds ?? d.buckets ?? d.config?.odds ?? [];
-        const packPrice = parseFloat(vm.price?.toString().replace(/[^0-9.]/g, '') || '50');
+    // 2. Fetch the RAW data for that specific pack
+    const packReq = await fetch(`https://api.courtyard.io/vending-machines/${firstPackId}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+    });
+    const rawData = await packReq.json();
 
-        if (Array.isArray(odds)) {
-          odds.forEach((b) => {
-            const label = (b.label || b.range || "0").toString().toLowerCase();
-            const min = parseFloat(label.split('-')[0].replace(/[^0-9.]/g, '') || '0');
-            const prob = parseFloat(b.percentage || b.probability || '0');
-            if (min >= packPrice) winRate += prob;
-            if (min >= 50) highB += prob;
-          });
-        }
+    // 3. Dump everything to the screen
+    return res.status(200).json({
+      message: "X-RAY SUCCESSFUL",
+      pack_id: firstPackId,
+      full_json_structure: rawData
+    });
 
-        toInsert.push({
-          pack_slug: vm.id,
-          win_rate_percent: parseFloat(winRate),
-          bucket_high_percent: parseFloat(highB),
-          expected_value: parseFloat(ev),
-          recorded_at: new Date().toISOString()
-        });
-        await new Promise(res => setTimeout(res, 100)); 
-      } catch (e) { console.error("Skip", vm.id); }
-    }
-
-    if (toInsert.length > 0) {
-      await supabase.from('pack_odds_history').insert(toInsert);
-    }
-    return res.status(200).json({ success: true, count: toInsert.length, msg: "Check Supabase for non-zero values now!" });
-  } catch (err) { return res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 }
