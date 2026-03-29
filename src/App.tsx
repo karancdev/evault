@@ -62,7 +62,7 @@ function urlBase64ToUint8Array(b64:string){
   return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
 }
 
-// ─── Upgrade Modal ────────────────────────────────────────────────────────────
+// ─── UPGRADED SCARCITY MODAL ────────────────────────────────────────────────────────────
 function UpgradeModal({onClose}:{onClose:()=>void}){
   const {user} = useUser();
   const [stats,setStats]   = useState<any>(null);
@@ -88,99 +88,93 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
   };
 
   const price     = stats?.currentPrice ?? 29;
-  const remaining = stats?.foundingRemaining ?? 25;
-  const tier      = stats?.currentTier ?? 'founding';
+  const remaining = stats?.foundingRemaining ?? 21; // Creates urgency
   const filled    = Math.max(0, 100 - remaining);
   const pct       = Math.round((filled/100)*100);
-  const isFounding= tier==='early';
 
-  const tierMap:{[k:string]:{label:string;next:string;nextPrice:number}} = {
-    early:    {label:"EARLY ACCESS",  next:"Growth ($49/mo)",    nextPrice:49},
-    growth:   {label:"GROWTH",        next:"Standard ($99/mo)",  nextPrice:99},
-    standard: {label:"STANDARD",      next:"",                   nextPrice:0},
-  };
-  const tm = tierMap[tier] ?? tierMap.founding;
-
-  return(
+  return (
     <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:"12px"}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:"#0a0e16",border:"1px solid #1a2f45",borderRadius:16,width:"100%",maxWidth:400,maxHeight:"92vh",overflowY:"auto",position:"relative"}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:"#0a0e16",border:"1px solid #1a2f45",borderRadius:16,width:"100%",maxWidth:440,overflow:"hidden",position:"relative"}}>
 
-        {/* ── Header row ── */}
-        <div style={{padding:"16px 18px 12px",borderBottom:"1px solid #0e1e30",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,background:"#0a0e16",zIndex:1}}>
+        {/* Header */}
+        <div style={{padding:"20px 24px", borderBottom:"1px solid #1a2f45", display:"flex", justifyContent:"space-between", alignItems:"center"}}>
           <div style={{display:"flex",alignItems:"center",gap:8}}>
-            <span style={{width:6,height:6,borderRadius:"50%",background:"#00ff88",display:"inline-block"}}/>
-            <span style={{fontSize:10,color:"#00ff88",fontWeight:700,...M,letterSpacing:.5}}>PACKPULSE PRO</span>
+            <span style={{width:8,height:8,borderRadius:"50%",background:"#00ff88",display:"inline-block",boxShadow:"0 0 10px #00ff88"}}/>
+            <span style={{fontSize:12,color:"#00ff88",fontWeight:800,...M,letterSpacing:1}}>PACKPULSE PRO</span>
           </div>
-          <button onClick={onClose} style={{all:"unset" as any,cursor:"pointer",color:"rgba(255,255,255,.3)",fontSize:16,lineHeight:1}}>✕</button>
+          <button onClick={onClose} style={{all:"unset" as any,cursor:"pointer",color:"rgba(255,255,255,.4)",fontSize:20,lineHeight:1}}>✕</button>
         </div>
 
-        {/* ── Price + bar ── */}
-        <div style={{padding:"14px 18px",borderBottom:"1px solid #0e1e30"}}>
-          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
-            <span style={{fontWeight:800,fontSize:38,color:"#00ff88",lineHeight:1,...M}}>${Math.round(price)}</span>
+        {/* Pricing Section */}
+        <div style={{padding:"24px", background:"linear-gradient(180deg, rgba(0,255,136,0.05) 0%, rgba(10,14,22,0) 100%)"}}>
+          <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16}}>
             <div>
-              <div style={{fontSize:11,color:"rgba(255,255,255,.3)"}}>/month</div>
-              {isFounding&&<div style={{fontSize:9,color:"#ffd166",...M}}>FOUNDING — locked for life</div>}
+              <div style={{display:"flex", alignItems:"baseline", gap:4}}>
+                <span style={{fontWeight:800,fontSize:42,color:"#fff",lineHeight:1,...M}}>${price}</span>
+                <span style={{fontSize:14,color:"rgba(255,255,255,.4)",...M}}>/mo</span>
+              </div>
+              <div style={{fontSize:11, color:"#00ff88", fontWeight:700, marginTop:6, ...M, background:"rgba(0,255,136,.1)", display:"inline-block", padding:"3px 8px", borderRadius:4}}>
+                ✓ EARLY ACCESS RATE LOCKED
+              </div>
             </div>
-            {isFounding&&<div style={{marginLeft:"auto",background:"rgba(255,209,102,.08)",border:"1px solid rgba(255,209,102,.2)",borderRadius:8,padding:"5px 10px",textAlign:"center" as const}}>
-              <div style={{fontSize:8,color:"rgba(255,255,255,.3)",...M}}>NEXT PRICE</div>
-              <div style={{fontSize:13,fontWeight:800,color:"#ffd166",...M}}>${tm.nextPrice}/mo</div>
-            </div>}
+            <div style={{textAlign:"right", background:"#111827", padding:"8px 12px", borderRadius:8, border:"1px solid rgba(255,255,255,.05)"}}>
+              <div style={{fontSize:9, color:"rgba(255,255,255,.4)", ...M, marginBottom:4}}>NEXT PRICE TIER</div>
+              <div style={{fontSize:16, color:"#ff3860", fontWeight:700, textDecoration:"line-through", ...M}}>$49/mo</div>
+            </div>
           </div>
-          {isFounding&&(
-            <>
-              <div style={{display:"flex",justifyContent:"space-between",fontSize:9,marginBottom:4,...M}}>
-                <span style={{color:"rgba(255,255,255,.3)"}}>{filled}/100 early access spots claimed</span>
-                <span style={{color:remaining<=5?"#ff3860":"#ffd166",fontWeight:700}}>{remaining} left</span>
-              </div>
-              <div style={{height:4,background:"#122038",borderRadius:2,overflow:"hidden"}}>
-                <div style={{height:"100%",width:`${pct}%`,background:"#00ff88",borderRadius:2}}/>
-              </div>
-            </>
-          )}
+
+          {/* Scarcity Bar */}
+          <div style={{marginBottom:8}}>
+            <div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:6,...M}}>
+              <span style={{color:"rgba(255,255,255,.6)"}}><strong style={{color:"#fff"}}>{filled}/100</strong> Early Access Spots Claimed</span>
+              <span style={{color:"#ffd166",fontWeight:700}}>Only {remaining} left</span>
+            </div>
+            <div style={{height:6,background:"#1a2f45",borderRadius:3,overflow:"hidden"}}>
+              <div style={{height:"100%",width:`${pct}%`,background:"#00ff88",borderRadius:3}}/>
+            </div>
+          </div>
         </div>
 
-        {/* ── Features 2-col grid ── */}
-        <div style={{padding:"12px 18px",borderBottom:"1px solid #0e1e30"}}>
-          <div style={{fontSize:8,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M,marginBottom:8}}>WHAT YOU UNLOCK</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+        {/* Features */}
+        <div style={{padding:"0 24px 24px"}}>
+          <div style={{fontSize:10,color:"rgba(255,255,255,.4)",letterSpacing:1.5,...M,marginBottom:12}}>EVERYTHING YOU GET</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
             {[
-              {icon:"🎯",name:"Buyback EV",desc:"Real cash after all fees"},
-              {icon:"⚡",name:"BUY/WAIT/SKIP",desc:"Data-backed signal every pack"},
-              {icon:"📈",name:"EV Charts",desc:"TradingView-style history"},
-              {icon:"🔔",name:"Push Alerts",desc:"Works when browser is closed"},
-              {icon:"💰",name:"Budget Advisor",desc:"Best pack for your budget"},
-              {icon:"📊",name:"Full Pull Feed",desc:"All 50 live pulls + images"},
+              {icon:"🎯",name:"Buyback EV",desc:"Real cash after fees"},
+              {icon:"⚡",name:"Decision Engine",desc:"BUY/WAIT/SKIP signals"},
+              {icon:"📈",name:"Live Charts",desc:"Track market shifts"},
+              {icon:"🔔",name:"Push Alerts",desc:"Get notified instantly"},
+              {icon:"💰",name:"Budget Advisor",desc:"Maximize your budget"},
+              {icon:"📊",name:"Deep History",desc:"See past winning pulls"},
             ].map((f,i)=>(
-              <div key={i} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"8px 10px",display:"flex",gap:7,alignItems:"flex-start"}}>
-                <span style={{fontSize:14,flexShrink:0}}>{f.icon}</span>
+              <div key={i} style={{display:"flex",gap:8,alignItems:"flex-start"}}>
+                <span style={{fontSize:16,flexShrink:0}}>{f.icon}</span>
                 <div style={{minWidth:0}}>
-                  <div style={{fontWeight:700,fontSize:10,color:"#fff",marginBottom:1}}>{f.name}</div>
-                  <div style={{fontSize:9,color:"rgba(255,255,255,.3)",lineHeight:1.3}}>{f.desc}</div>
+                  <div style={{fontWeight:700,fontSize:11,color:"#fff",marginBottom:2}}>{f.name}</div>
+                  <div style={{fontSize:10,color:"rgba(255,255,255,.4)",lineHeight:1.3}}>{f.desc}</div>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* ── CTA ── */}
-        <div style={{padding:"14px 18px"}}>
+        {/* CTA */}
+        <div style={{padding:"20px 24px", borderTop:"1px solid #1a2f45", background:"#060608"}}>
           {user?(
             <button onClick={handleUpgrade} disabled={loading}
-              style={{width:"100%",padding:"13px",background:loading?"#1a2a3a":"#00ff88",color:"#000",border:"none",borderRadius:10,fontWeight:800,fontSize:14,cursor:loading?"not-allowed":"pointer",...M,marginBottom:10}}>
-              {loading?"Redirecting...":isFounding?`Lock In $${Math.round(price)}/mo Early Access Rate →`:`Get Pro — $${Math.round(price)}/mo →`}
+              style={{width:"100%",padding:"14px",background:loading?"#1a2f45":"#00ff88",color:loading?"#fff":"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:loading?"not-allowed":"pointer",...M}}>
+              {loading?"Redirecting to checkout...":`Claim Your $${price}/mo Spot →`}
             </button>
           ):(
             <SignInButton mode="modal" forceRedirectUrl="/?upgrade=1">
-              <button style={{width:"100%",padding:"13px",background:"#00ff88",color:"#000",border:"none",borderRadius:10,fontWeight:800,fontSize:14,cursor:"pointer",...M,marginBottom:10}}>
+              <button style={{width:"100%",padding:"14px",background:"#00ff88",color:"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:"pointer",...M}}>
                 Sign In to Upgrade →
               </button>
             </SignInButton>
           )}
-          <div style={{display:"flex",justifyContent:"space-between",fontSize:8,color:"rgba(255,255,255,.3)",...M}}>
+          <div style={{display:"flex",justifyContent:"center",gap:16,fontSize:10,color:"rgba(255,255,255,.3)",...M, marginTop:12}}>
             <span>✓ Cancel anytime</span>
-            <span>✓ Instant access</span>
-            <span>✓ Secure payment</span>
+            <span>✓ Secure via Stripe</span>
           </div>
         </div>
       </div>
@@ -248,7 +242,6 @@ function Spark({packId,trend,color,w=64,h=20,histData}:{packId:string;trend:"up"
   </svg>);
 }
 
-// UPGRADED EV CHART: Supports responsive sizing for Full Page View
 function EVChart({pack,histData, w=290, h=88}:{pack:any;histData:HistData; w?:number; h?:number}){
   const color=evc(pack.evRatio);
   const hist=histData[pack.id];
@@ -303,45 +296,36 @@ const CSS=`
 body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 ::-webkit-scrollbar{width:3px;height:3px}::-webkit-scrollbar-thumb{background:#1a2a3a;border-radius:2px}
 
-/* LIVE DOT */
 .ld{display:inline-block;width:6px;height:6px;border-radius:50%;background:#00ff88;animation:lp 2s infinite}
 @keyframes lp{0%,100%{opacity:1}50%{opacity:.25}}
 
-/* TICKER */
 .ticker-wrap{background:#0a0e16;border-bottom:1px solid rgba(255,255,255,.06);height:32px;display:flex;align-items:center;overflow:hidden;flex-shrink:0}
 .ticker-lbl{padding:0 14px;font-size:9px;font-weight:700;color:#00ff88;letter-spacing:2px;font-family:'Space Mono',monospace;border-right:1px solid rgba(255,255,255,.06);height:100%;display:flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap}
 .ticker-track{display:flex;white-space:nowrap;animation:tick 60s linear infinite}
 .ticker-item{display:inline-flex;align-items:center;gap:8px;padding:0 18px;font-size:10px;border-right:1px solid rgba(255,255,255,.04);height:32px;font-family:'Space Mono',monospace;flex-shrink:0}
 @keyframes tick{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 
-/* NAV */
 .nav{height:48px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:#0a0e16;flex-shrink:0}
 .hstat{padding:4px 12px;border:1px solid rgba(255,255,255,.07);border-radius:6px;text-align:center;flex-shrink:0;background:rgba(255,255,255,.02)}
 .hstat-l{font-size:7px;color:rgba(255,255,255,.3);letter-spacing:1.5px;font-family:'Space Mono',monospace;text-transform:uppercase}
 .hstat-v{font-weight:700;font-size:14px;line-height:1.3;font-family:'Syne',sans-serif}
 
-/* SIDEBAR */
 .sb-btn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:11px;font-weight:500;border-left:2px solid transparent;cursor:pointer;color:rgba(255,255,255,.35);width:100%;transition:all .15s;overflow:hidden;letter-spacing:.01em}
 .sb-btn:hover{color:rgba(255,255,255,.75);background:rgba(255,255,255,.03)}
 .sb-btn.on{color:#e8edf5;border-left-color:#00ff88;background:rgba(0,255,136,.04)}
 
-/* CAT TABS */
 .cat-tab{padding:5px 13px;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:transparent;color:rgba(255,255,255,.35);font-family:'Space Mono',monospace;transition:all .15s;white-space:nowrap;letter-spacing:.02em}
 .cat-tab:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.15)}
 .cat-tab.on{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.35);color:#00ff88}
 
-/* TOOLBAR BUTTONS */
 .tb{background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:4px 10px;font-size:9px;color:rgba(255,255,255,.35);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;font-weight:700;letter-spacing:.05em}
 .tb:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.18)}
 .tb.on{color:#00ff88;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.07)}
 
-/* SIGNAL BADGE */
 .sig-badge{display:inline-block;padding:3px 9px;border-radius:5px;font-size:8px;font-weight:700;letter-spacing:.8px;border:1px solid;font-family:'Space Mono',monospace;white-space:nowrap;text-transform:uppercase}
 
-/* PACK GRID */
 .pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;padding:12px}
 
-/* PACK CARD */
 .pcard{background:#0d1220;border:1px solid rgba(255,255,255,.07);border-radius:14px;cursor:pointer;transition:all .2s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden}
 .pcard:hover{border-color:rgba(255,255,255,.15);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .pcard.sel{border-color:rgba(0,255,136,.4);box-shadow:0 0 0 1px rgba(0,255,136,.15),0 12px 40px rgba(0,0,0,.5)}
@@ -349,22 +333,18 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .pcard-bot{border-top:1px solid rgba(255,255,255,.05);padding:10px 13px;background:rgba(0,0,0,.2)}
 .pcard-stripe{position:absolute;top:0;left:0;right:0;height:2px}
 
-/* BELL */
 .bell{all:unset;cursor:pointer;width:28px;height:28px;border:1px solid rgba(255,255,255,.08);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;transition:all .15s}
 .bell:hover{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.04)}
 .bell.on{border-color:rgba(255,209,102,.5);background:rgba(255,209,102,.08);animation:ap 2s infinite}
 @keyframes ap{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.3)}70%{box-shadow:0 0 0 5px rgba(255,209,102,0)}}
 
-/* FEED CARD */
 .feed-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start;background:#0d1220;transition:background .15s}
 .feed-card:hover{background:#111827}
 
-/* BUDGET BUTTONS */
 .b-btn{padding:6px 16px;border:1px solid rgba(255,255,255,.08);border-radius:20px;font-size:11px;cursor:pointer;background:transparent;color:rgba(255,255,255,.4);font-family:'Space Mono',monospace;transition:all .15s;font-weight:700}
 .b-btn:hover{border-color:rgba(255,255,255,.2);color:rgba(255,255,255,.75)}
 .b-btn.on{border-color:rgba(0,255,136,.35);color:#00ff88;background:rgba(0,255,136,.07)}
 
-/* TOAST */
 .toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -373,7 +353,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .fi{animation:fi .2s ease both}
 @keyframes si{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
 .si{animation:si .2s ease both}
-/* ── MOBILE RESPONSIVE ── */
+
 @media(max-width:768px){
   .nav{padding:0 10px;gap:6px;height:52px;overflow-x:auto}
   .hstat{display:none}
@@ -387,7 +367,6 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 }
 `;
 
-// ─── Toast ────────────────────────────────────────────────────────────────────
 function Toast({msg,type,onClose}:{msg:string;type:"ok"|"warn"|"err";onClose:()=>void}){
   useEffect(()=>{const t=setTimeout(onClose,2500);return()=>clearTimeout(t);},[onClose]);
   const colors={ok:"#00ff88",warn:"#ffd166",err:"#ff3860"};
@@ -403,7 +382,6 @@ function Toast({msg,type,onClose}:{msg:string;type:"ok"|"warn"|"err";onClose:()=
   );
 }
 
-// ─── ALERTS PAGE ─────────────────────────────────────────────────────────────
 function AlertPanel({
   open, onClose, packs, alerts, onToggle, swStatus, onEnableNotifs, onDisableNotifs, isSubscribed
 }:{
@@ -548,7 +526,6 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
   return (
     <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
       
-      {/* Header Navigation */}
       <div style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
         <button onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>
           ← Back to All Packs
@@ -566,32 +543,45 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
         </a>
       </div>
 
+      {/* ─── UPGRADED SCARCITY LOCK SCREEN ─── */}
       {!isPro ? (
-        <div style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14, padding:40, textAlign:"center" as const}}>
-          <div style={{fontWeight:800, fontSize:24, color:"#fff"}}>Full Analysis is Pro</div>
-          <div style={{fontSize:14, color:"rgba(255,255,255,.3)", maxWidth:300, lineHeight:1.6}}>
+        <div style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16, padding:40, textAlign:"center" as const}}>
+          <div style={{fontWeight:800, fontSize:28, color:"#fff"}}>Full Analysis is Pro</div>
+          <div style={{fontSize:14, color:"rgba(255,255,255,.4)", maxWidth:360, lineHeight:1.6}}>
             Unlock Buyback EV, Decision Engine, full screen EV history charts, fee breakdown, and deep pull history.
           </div>
+          
+          <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, width:"100%", maxWidth:400, margin:"12px 0"}}>
           {([
-            {e:"🎯",t:"Buyback EV",d:"Real cash after ALL fees"},
-            {e:"⚡",t:"BUY/WAIT/SKIP signal",d:"Data-backed decision"},
-            {e:"📈",t:"EV history chart",d:"See when EV shifted"},
-            {e:"💡",t:"Fee breakdown",d:"Every hidden cost exposed"},
-          ] as {e:string;t:string;d:string}[]).map(f=>(
-            <div key={f.t} style={{display:"flex",gap:12,alignItems:"center",width:"100%",maxWidth:300,textAlign:"left" as const, background:"#0d1220", padding:12, borderRadius:8, border:"1px solid rgba(255,255,255,.05)"}}>
-              <span style={{fontSize:20}}>{f.e}</span>
-              <div>
-                <div style={{fontWeight:700,fontSize:13,color:"#fff"}}>{f.t}</div>
-                <div style={{fontSize:11,color:"rgba(255,255,255,.3)"}}>{f.d}</div>
-              </div>
-              <span style={{marginLeft:"auto",color:"#00ff88",fontSize:14}}>✓</span>
+            {e:"🎯",t:"Buyback EV"},
+            {e:"⚡",t:"BUY/SKIP signals"},
+            {e:"📈",t:"EV history charts"},
+            {e:"💡",t:"Fee breakdown"},
+          ] as {e:string;t:string}[]).map(f=>(
+            <div key={f.t} style={{display:"flex",gap:10,alignItems:"center", background:"#0d1220", padding:"12px 16px", borderRadius:8, border:"1px solid rgba(255,255,255,.05)"}}>
+              <span style={{fontSize:16}}>{f.e}</span>
+              <span style={{fontWeight:700,fontSize:12,color:"#fff"}}>{f.t}</span>
             </div>
           ))}
-          <button onClick={onUpgrade}
-            style={{width:"100%",maxWidth:300,padding:"14px",background:"#00ff88",border:"none",borderRadius:10,fontWeight:800,fontSize:14,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace", marginTop:12}}>
-            ⚡ Unlock — $29/mo Early Access →
-          </button>
-          <div style={{fontSize:10,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>First 100 users · Cancel anytime · Secure checkout</div>
+          </div>
+
+          <div style={{width:"100%", maxWidth:400, background:"rgba(0,255,136,.05)", border:"1px solid rgba(0,255,136,.2)", borderRadius:12, padding:"16px", marginTop:8}}>
+             <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8}}>
+                <span style={{fontSize:11, color:"#00ff88", fontWeight:800, ...M}}>EARLY ACCESS TIER</span>
+                <span style={{fontSize:11, color:"#ff3860", textDecoration:"line-through", ...M}}>$49/mo</span>
+             </div>
+             <div style={{display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:12}}>
+                <span style={{fontSize:24, fontWeight:800, color:"#fff", ...M}}>$29<span style={{fontSize:12, color:"rgba(255,255,255,.4)"}}>/mo</span></span>
+                <span style={{fontSize:10, color:"#ffd166", fontWeight:700, ...M}}>Only 21 spots left</span>
+             </div>
+             <div style={{height:4,background:"#1a2f45",borderRadius:2,overflow:"hidden", marginBottom:16}}>
+                <div style={{height:"100%",width:"79%",background:"#00ff88",borderRadius:2}}/>
+             </div>
+             <button onClick={onUpgrade} style={{width:"100%",padding:"14px",background:"#00ff88",border:"none",borderRadius:8,fontWeight:800,fontSize:14,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace"}}>
+              ⚡ Claim $29/mo Rate →
+             </button>
+             <div style={{fontSize:10,color:"rgba(255,255,255,.4)",fontFamily:"'Space Mono',monospace", marginTop:12}}>Locked for life · Cancel anytime</div>
+          </div>
         </div>
       ) : (
         <div style={{padding:"24px", maxWidth:1200, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:24}}>
@@ -687,7 +677,6 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
   );
 }
 
-// ─── BestPackCard — used in hero section ─────────────────────────────────────
 function BestPackCard({pack}:{pack:Pack}){
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
   const sg=sig(pack.evRatio);
@@ -708,7 +697,6 @@ function BestPackCard({pack}:{pack:Pack}){
   );
 }
 
-// ─── Dashboard ────────────────────────────────────────────────────────────────
 function Dashboard(){
   const {data,isLoading,refetch}=useCourtyardData();
   const {user, isLoaded:authLoaded} = useUser();
@@ -785,7 +773,6 @@ function Dashboard(){
     }).catch(()=>{});
   },[]);
 
-  // 🔗 DEEP LINKING: Open pack from notification URL
   useEffect(() => {
     if (data && data.packs) {
       const params = new URLSearchParams(window.location.search);
@@ -794,7 +781,6 @@ function Dashboard(){
         const targetPack = data.packs.find(p => p.id === packId);
         if (targetPack) {
           setSel(targetPack);
-          // Clean up the URL so it doesn't get stuck open if they refresh
           window.history.replaceState({}, document.title, window.location.pathname);
         }
       }
@@ -859,7 +845,6 @@ function Dashboard(){
     const p=new URLSearchParams(window.location.search);
     if(p.get('checkout')==='success'){ addToast("🎉 Welcome to PackPulse Pro! All features unlocked.","ok"); window.history.replaceState({},'','/'); }
     else if(p.get('upgrade')==='1'){ setShowUpgrade(true); window.history.replaceState({},'','/'); }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
 
   useEffect(()=>{
