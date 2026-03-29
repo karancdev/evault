@@ -680,7 +680,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
                   ))}
                 </div>
               </div>
-              <EVChart pack={p} histData={histData} w={800} h={240} tf={tf} />
+              <EVChart pack={p} histData={histData} w={800} h={180} tf={tf} />
             </div>
 
             <div style={{display:"flex", flexDirection:"column", gap:16}}>
