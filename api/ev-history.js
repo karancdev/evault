@@ -1,50 +1,43 @@
-// api/ev-history.js
-// Returns last N hours of EV snapshots for one or all packs
-// GET /api/ev-history?packId=pkmn-pro-pack&hours=24
-// GET /api/ev-history?hours=2  (all packs, last 2h)
-
 const SUPABASE_URL = 'https://mhsbszeeepiqfypyejys.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
+const SUPABASE_ANON_KEY = 'YOUR_KEY_HERE'; // Ensure your key is here!
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  const { hours = 24, pack } = req.query;
+  const timeLimit = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 
-  const packId = req.query.packId;
-  const hours  = Math.min(parseInt(req.query.hours || '24', 10), 168); // max 7 days
-
-  const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
-
-  let url = `${SUPABASE_URL}/rest/v1/ev_history?recorded_at=gte.${since}&order=recorded_at.asc&select=pack_id,ev_ratio,buyback_ev,recorded_at`;
-  if (packId) url += `&pack_id=eq.${encodeURIComponent(packId)}`;
-
-  // Limit rows to keep response fast (max 500 per pack)
-  url += '&limit=2000';
-
-  const r = await fetch(url, {
-    headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-    }
-  });
-
-  if (!r.ok) {
-    return res.status(500).json({ error: await r.text() });
+  let url = `${SUPABASE_URL}/rest/v1/ev_history?created_at=gt.${timeLimit}&select=pack_id,ev_ratio,buyback_ev,created_at&order=created_at.asc`;
+  
+  // If requesting a specific pack, filter it so we don't waste row limits!
+  if (pack) {
+      url += `&pack_id=eq.${encodeURIComponent(pack)}`;
   }
 
-  const rows = await r.json();
+  const response = await fetch(url, {
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        // THE FIX: Tell Supabase to return up to 10,000 rows instead of 1,000
+        'Range-Unit': 'items',
+        'Range': '0-9999' 
+      }
+    }
+  );
 
-  // Group by pack_id — { packId: [{t, ev, buyback}] }
+  const data = await response.json();
   const grouped = {};
-  for (const row of rows) {
-    if (!grouped[row.pack_id]) grouped[row.pack_id] = [];
-    grouped[row.pack_id].push({
-      t:       row.recorded_at,
-      ev:      parseFloat(row.ev_ratio),
-      buyback: parseFloat(row.buyback_ev),
+
+  if (Array.isArray(data)) {
+    data.forEach(row => {
+      if (!grouped[row.pack_id]) grouped[row.pack_id] = [];
+      grouped[row.pack_id].push({
+        t: row.created_at,
+        ev: parseFloat(row.ev_ratio),
+        buyback: parseFloat(row.buyback_ev)
+      });
     });
   }
 
-  return res.status(200).json({ data: grouped, count: rows.length });
+  res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate');
+  return res.status(200).json({ data: grouped });
 }
