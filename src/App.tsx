@@ -228,12 +228,11 @@ function useEvHistory(){
   return data;
 }
 
-// 📈 TRADINGVIEW-STYLE EV CHART WITH TIMEFRAMES
-function EVChart({pack,histData, w=800, h=180, tf="1h"}:{pack:any;histData:HistData; w?:number; h?:number; tf?:string}){
+// 📈 TRADINGVIEW-STYLE EV CHART (V3 - THE ZIGZAG UPDATE)
+function EVChart({pack, histData, w=800, h=150, tf="1h"}:{pack:any; histData:HistData; w?:number; h?:number; tf?:string}){
   const color=evc(pack.evRatio);
   let hist=histData[pack.id] || [];
 
-  // TIME FILTERING LOGIC
   if (hist.length > 0 && tf !== "All") {
       const now = new Date().getTime();
       let ms = 60 * 60 * 1000;
@@ -244,8 +243,6 @@ function EVChart({pack,histData, w=800, h=180, tf="1h"}:{pack:any;histData:HistD
       if (tf === "1D") ms = 24 * 60 * 60 * 1000;
       
       let filtered = hist.filter(p => now - new Date(p.t).getTime() <= ms);
-      
-      // BUG FIX: If no movement in this timeframe, draw a flat line using the last known EV
       if (filtered.length < 2 && hist.length > 0) {
           const last = hist[hist.length - 1];
           filtered = [
@@ -256,15 +253,64 @@ function EVChart({pack,histData, w=800, h=180, tf="1h"}:{pack:any;histData:HistD
       hist = filtered;
   }
 
-  if(!hist||hist.length<2){
-    return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block", width:"100%"}}>
-      <rect width={w} height={h} fill="none"/>
-      <text x={w/2} y={h/2} textAnchor="middle" fontSize="11" fill="#1e3a50" fontFamily="monospace">
-        {hist?`Gathering real-time data...`:`Loading history...`}
-      </text>
-      <line x1="0" y1={h/2} x2={w} y2={h/2} stroke="#122038" strokeWidth="1" strokeDasharray="4,4"/>
-    </svg>);
-  }
+  if(!hist||hist.length<2) return (
+    <div style={{height: h, display:'flex', alignItems:'center', justifyContent:'center', color:'rgba(255,255,255,0.05)', fontFamily:'monospace', fontSize:10}}>
+       [ WAITING FOR MARKET MOVEMENT... ]
+    </div>
+  );
+
+  const pts=hist.map(p=>p.ev);
+  const rawMn=Math.min(...pts), rawMx=Math.max(...pts);
+  
+  // THE ZIGZAG SECRET: Tight padding (only 1% overhead) forces the chart to zoom in!
+  const mn=rawMn === rawMx ? rawMn * 0.99 : rawMn - (rawMx - rawMn) * 0.1;
+  const mx=rawMn === rawMx ? rawMx * 1.01 : rawMx + (rawMx - rawMn) * 0.1;
+  const rng=mx-mn||0.01;
+  
+  const labelW = 45; 
+  const chartW = w - labelW; 
+  const tx=(i:number)=>i/(pts.length-1)*chartW;
+  const ty=(v:number)=>h-(v-mn)/rng*h;
+  const path=pts.map((v,i)=>`${i===0?"M":"L"}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(" ");
+  const by=ty(1.0);
+
+  return(
+    <div style={{position:'relative', background:'#060608', padding:'10px 0'}}>
+      <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
+        <defs>
+          <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity=".1"/>
+            <stop offset="100%" stopColor={color} stopOpacity="0"/>
+          </linearGradient>
+        </defs>
+        
+        {/* Grid Lines */}
+        {[0, 0.25, 0.5, 0.75, 1].map(p => (
+          <line key={p} x1="0" y1={h*p} x2={chartW} y2={h*p} stroke="rgba(255,255,255,.03)" strokeWidth="1"/>
+        ))}
+        
+        {/* Right Side Price Labels */}
+        <text x={w-2} y={10} fontSize="9" fill="rgba(255,255,255,.3)" fontFamily="Space Mono" textAnchor="end">{mx.toFixed(3)}</text>
+        <text x={w-2} y={h-5} fontSize="9" fill="rgba(255,255,255,.3)" fontFamily="Space Mono" textAnchor="end">{mn.toFixed(3)}</text>
+
+        {/* Break-even line */}
+        {by>0 && by<h && (
+          <line x1="0" y1={by} x2={chartW} y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="3,3" opacity="0.4"/>
+        )}
+        
+        <path d={path+` L${chartW},${h} L0,${h} Z`} fill={`url(#cg-${pack.id})`}/>
+        <path d={path} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"/>
+        
+        {/* Live Head */}
+        <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="3" fill={color}/>
+        <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="6" fill={color} opacity="0.3">
+          <animate attributeName="r" values="3;8;3" dur="2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.4;0;0.4" dur="2s" repeatCount="indefinite" />
+        </circle>
+      </svg>
+    </div>
+  );
+}
 
   const pts=hist.map(p=>p.ev);
   // Add a tiny bit of padding to min/max so flat lines stay in the middle
