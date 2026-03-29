@@ -1,5 +1,5 @@
 const SUPABASE_URL = 'https://mhsbszeeepiqfypyejys.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_KEY_HERE'; // Ensure your key is here!
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
 
 export default async function handler(req, res) {
   const { hours = 24, pack } = req.query;
@@ -7,7 +7,7 @@ export default async function handler(req, res) {
 
   let url = `${SUPABASE_URL}/rest/v1/ev_history?created_at=gt.${timeLimit}&select=pack_id,ev_ratio,buyback_ev,created_at&order=created_at.asc`;
   
-  // If requesting a specific pack, filter it so we don't waste row limits!
+  // If requesting a specific pack, filter it
   if (pack) {
       url += `&pack_id=eq.${encodeURIComponent(pack)}`;
   }
@@ -17,7 +17,7 @@ export default async function handler(req, res) {
         'apikey': SUPABASE_ANON_KEY,
         'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
         'Content-Type': 'application/json',
-        // THE FIX: Tell Supabase to return up to 10,000 rows instead of 1,000
+        // This is the magic fix that bypasses the 1000 row limit:
         'Range-Unit': 'items',
         'Range': '0-9999' 
       }
