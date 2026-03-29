@@ -831,7 +831,12 @@ function Dashboard(){
             const p256dh=btoa(String.fromCharCode(...new Uint8Array(newSub.getKey("p256dh")!)));
             const auth=btoa(String.fromCharCode(...new Uint8Array(newSub.getKey("auth")!)));
             fetch("/api/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},
-              body:JSON.stringify({subscription:{endpoint:newSub.endpoint,keys:{p256dh,auth}},packIds:[],alertOnEv:true,alertOnBuyback:true,evThreshold:1.0,alertType:"all"})
+              body:JSON.stringify({
+                subscription:{endpoint:newSub.endpoint,keys:{p256dh,auth}},
+                packIds:[], 
+                userId: user?.id, // 👈 SURGICAL INJECTION
+                alertOnEv:true,alertOnBuyback:true,evThreshold:1.0,alertType:"all"
+              })
             }).catch(()=>{});
           }catch(e){}
           return;
@@ -844,7 +849,7 @@ function Dashboard(){
         }).catch(()=>{});
       }
     }).catch(()=>{});
-  },[]);
+  },[user?.id]); // 👈 Updated dependency
 
   useEffect(() => {
     if (data && data.packs) {
@@ -859,6 +864,24 @@ function Dashboard(){
       }
     }
   }, [data, sel]);
+
+  const saveSubscription=useCallback(async(sub:PushSubscription,packIds:string[],type:string)=>{
+    try{
+      const p256dh=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("p256dh")!)));
+      const auth=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("auth")!)));
+      await fetch("/api/subscribe",{ method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ 
+          subscription:{endpoint:sub.endpoint,keys:{p256dh,auth}}, 
+          packIds, 
+          userId: user?.id, // 👈 SURGICAL INJECTION
+          alertOnEv:true,
+          alertOnBuyback:true,
+          evThreshold:1.0,
+          alertType:'all' 
+        }),
+      });
+    }catch{}
+  },[user?.id]); // 👈 Updated dependency
 
   const enablingRef = useRef(false);
   const enableNotifications=useCallback(async():Promise<boolean>=>{
@@ -875,10 +898,14 @@ function Dashboard(){
       if(!sub){
         sub=await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY) });
       }
-      setPushSub(sub); setIsSubscribed(true); addToast("✅ Notifications enabled!","ok"); return true;
+      setPushSub(sub); setIsSubscribed(true); addToast("✅ Notifications enabled!","ok"); 
+      
+      // 👈 SURGICAL INJECTION: Save immediately so backend knows who you are!
+      await saveSubscription(sub, Array.from(alerts), 'all'); 
+      return true;
     }catch(e:any){ addToast("Setup failed — try refreshing the page","err"); return false;
     }finally{ enablingRef.current=false; }
-  },[]);
+  },[alerts, saveSubscription]); // 👈 Updated dependencies
 
   const disableNotifications = useCallback(async () => {
     try {
@@ -893,16 +920,6 @@ function Dashboard(){
       }
     } catch(e) {}
   }, []);
-
-  const saveSubscription=useCallback(async(sub:PushSubscription,packIds:string[],type:string)=>{
-    try{
-      const p256dh=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("p256dh")!)));
-      const auth=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("auth")!)));
-      await fetch("/api/subscribe",{ method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({ subscription:{endpoint:sub.endpoint,keys:{p256dh,auth}}, packIds,alertOnEv:true,alertOnBuyback:true,evThreshold:1.0,alertType:'all' }),
-      });
-    }catch{}
-  },[]);
 
   const toggleDebounce=useRef<Record<string,number>>({});
   const toggleAlert=useCallback(async(packId:string)=>{
