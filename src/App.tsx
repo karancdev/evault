@@ -228,8 +228,8 @@ function useEvHistory(){
   return data;
 }
 
-// 📈 UPGRADED EV CHART WITH TIMEFRAMES
-function EVChart({pack,histData, w=290, h=88, tf="1h"}:{pack:any;histData:HistData; w?:number; h?:number; tf?:string}){
+// 📈 TRADINGVIEW-STYLE EV CHART WITH TIMEFRAMES (COMPACT & ZIGZAG)
+function EVChart({pack,histData, w=800, h=160, tf="1h"}:{pack:any;histData:HistData; w?:number; h?:number; tf?:string}){
   const color=evc(pack.evRatio);
   let hist=histData[pack.id] || [];
 
@@ -241,23 +241,43 @@ function EVChart({pack,histData, w=290, h=88, tf="1h"}:{pack:any;histData:HistDa
       if (tf === "1h") ms = 60 * 60 * 1000;
       if (tf === "4h") ms = 4 * 60 * 60 * 1000;
       if (tf === "1D") ms = 24 * 60 * 60 * 1000;
-      hist = hist.filter(p => now - new Date(p.t).getTime() <= ms);
+      
+      let filtered = hist.filter(p => now - new Date(p.t).getTime() <= ms);
+      
+      // BUG FIX: If no movement in this timeframe, draw a flat line using the last known EV
+      if (filtered.length < 2 && hist.length > 0) {
+          const last = hist[hist.length - 1];
+          filtered = [
+              { t: new Date(now - ms).toISOString(), ev: last.ev, buyback: last.buyback },
+              { t: new Date(now).toISOString(), ev: last.ev, buyback: last.buyback }
+          ];
+      }
+      hist = filtered;
   }
 
   if(!hist||hist.length<2){
     return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block", width:"100%"}}>
       <rect width={w} height={h} fill="none"/>
-      <text x={w/2} y={h/2} textAnchor="middle" fontSize="11" fill="#1e3a50" fontFamily="monospace">
-        {hist?`Gathering real-time data...`:`Loading history...`}
+      <text x={w/2} y={h/2} textAnchor="middle" fontSize="11" fill="#3a5068" fontFamily="monospace">
+        [ WAITING FOR MARKET MOVEMENT... ]
       </text>
       <line x1="0" y1={h/2} x2={w} y2={h/2} stroke="#122038" strokeWidth="1" strokeDasharray="4,4"/>
     </svg>);
   }
 
-  const step=Math.max(1,Math.floor(hist.length/60));
+  const step=Math.max(1,Math.floor(hist.length/100)); // Allow more points for zig zag
   const pts=hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
-  const mn=Math.min(...pts)*0.97,mx=Math.max(...pts)*1.03,rng=mx-mn||0.1;
-  const tx=(i:number)=>i/(pts.length-1)*w;
+  
+  const rawMn=Math.min(...pts);
+  const rawMx=Math.max(...pts);
+  
+  // TIGHT ZOOM: The Zigzag Secret
+  const mn = rawMn === rawMx ? rawMn * 0.99 : rawMn - (rawMx - rawMn) * 0.1;
+  const mx = rawMn === rawMx ? rawMx * 1.01 : rawMx + (rawMx - rawMn) * 0.1;
+  const rng = mx - mn || 0.01;
+  
+  const chartW = w - 45; // Reserve right side for labels
+  const tx=(i:number)=>i/(pts.length-1)*chartW;
   const ty=(v:number)=>h-(v-mn)/rng*h;
   const path=pts.map((v,i)=>`${i===0?"M":"L"}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(" ");
   const by=ty(1.0);
@@ -265,7 +285,6 @@ function EVChart({pack,histData, w=290, h=88, tf="1h"}:{pack:any;histData:HistDa
   const firstT=new Date(hist[0].t);
   const lastT=new Date(hist[hist.length-1].t);
   const fmt=(d:Date)=>d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-  const spanH=Math.round((lastT.getTime()-firstT.getTime())/3_600_000);
 
   return(<svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{display:"block",overflow:"visible", width:"100%"}}>
     <defs>
@@ -274,15 +293,33 @@ function EVChart({pack,histData, w=290, h=88, tf="1h"}:{pack:any;histData:HistDa
         <stop offset="100%" stopColor={color} stopOpacity=".01"/>
       </linearGradient>
     </defs>
-    {by>4&&by<h-4&&<line x1="0" y1={by} x2={w} y2={by} stroke="rgba(255,255,255,.12)" strokeWidth="1" strokeDasharray="3,3"/>}
-    <path d={path+` L${w},${h} L0,${h} Z`} fill={`url(#cg-${pack.id})`}/>
-    <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
+    
+    {/* Grid Lines */}
+    {[0.25, 0.5, 0.75].map(p => (
+       <line key={p} x1="0" y1={h*p} x2={chartW} y2={h*p} stroke="rgba(255,255,255,.04)" strokeWidth="1"/>
+    ))}
+
+    {by>4&&by<h-4&&<line x1="0" y1={by} x2={chartW} y2={by} stroke="rgba(255,56,96,.3)" strokeWidth="1" strokeDasharray="3,3"/>}
+    
+    <path d={path+` L${chartW},${h} L0,${h} Z`} fill={`url(#cg-${pack.id})`}/>
+    <path d={path} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"/>
+    
+    {/* Pulsing Live Dot */}
     <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="3" fill={color}/>
-    <text x="3" y="14" fontSize="10" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mx.toFixed(3)}x</text>
-    <text x="3" y={h-4} fontSize="10" fill="rgba(255,255,255,.25)" fontFamily="monospace">{mn.toFixed(3)}x</text>
-    {by>10&&by<h-10&&<text x={w-40} y={by-4} fontSize="10" fill="#ff3860" fontFamily="monospace" fontWeight="bold">Break-even</text>}
-    <text x="3" y={h-4} fontSize="10" fill="rgba(255,255,255,.15)" fontFamily="monospace" dy="-1">{fmt(firstT)}</text>
-    <text x={w-3} y={h-4} fontSize="10" fill="rgba(255,255,255,.15)" fontFamily="monospace" textAnchor="end">{fmt(lastT)}</text>
+    <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="8" fill={color} opacity="0.3">
+      <animate attributeName="r" values="3; 10; 3" dur="2s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="0.5; 0; 0.5" dur="2s" repeatCount="indefinite" />
+    </circle>
+    
+    {/* Y-Axis Labels (Right Side) */}
+    <text x={w-2} y={10} fontSize="10" fill="rgba(255,255,255,.3)" fontFamily="monospace" textAnchor="end">{mx.toFixed(3)}x</text>
+    <text x={w-2} y={h/2 + 3} fontSize="10" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="end">{((mx+mn)/2).toFixed(3)}x</text>
+    <text x={w-2} y={h-2} fontSize="10" fill="rgba(255,255,255,.3)" fontFamily="monospace" textAnchor="end">{mn.toFixed(3)}x</text>
+    {by>10&&by<h-10&&<text x={w-2} y={by-4} fontSize="9" fill="#ff3860" fontFamily="monospace" textAnchor="end">1.000x</text>}
+    
+    {/* X-Axis Labels (Bottom) */}
+    <text x="0" y={h-4} fontSize="10" fill="rgba(255,255,255,.2)" fontFamily="monospace" dy="-1">{fmt(firstT)}</text>
+    <text x={chartW-5} y={h-4} fontSize="10" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="end">{fmt(lastT)}</text>
   </svg>);
 }
 
@@ -643,7 +680,8 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
                   ))}
                 </div>
               </div>
-              <EVChart pack={p} histData={histData} w={800} h={240} tf={tf} />
+              {/* Only height changed to 160 */}
+              <EVChart pack={p} histData={histData} w={800} h={160} tf={tf} />
             </div>
 
             <div style={{display:"flex", flexDirection:"column", gap:16}}>
