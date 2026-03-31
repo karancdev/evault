@@ -993,31 +993,56 @@ function Dashboard(){
 
                {/* ═══ BUDGET ADVISOR ═══ */}
                {data&&view==="budget"&&(!isPro?(
-                 <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,padding:24,textAlign:"center" as const}}>
-                   <div style={{fontWeight:800,fontSize:18,color:"#fff"}}>Budget Advisor is Pro</div>
-                   <div style={{fontSize:12,color:"rgba(255,255,255,.3)",maxWidth:320,lineHeight:1.6}}>
-                     Tell us your budget — we instantly find the best pack by real buyback EV. The actual cash in your hand after every fee.
-                   </div>
-                   {([
-                     {e:"💰",t:"Best pack per budget",d:"Ranked by real cash"},
-                     {e:"🎯",t:"Buyback EV",d:"After all fees"},
-                     {e:"⚡",t:"BUY/WAIT/SKIP",d:"Instant signal"},
-                     {e:"💡",t:"Fee breakdown",d:"Full cost exposed"},
-                   ] as {e:string;t:string;d:string}[]).map(f=>(
-                     <div key={f.t} style={{display:"flex",gap:10,alignItems:"center",width:"100%",maxWidth:280,textAlign:"left" as const,background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"8px 12px"}}>
-                       <span style={{fontSize:16,flexShrink:0}}>{f.e}</span>
-                       <div style={{flex:1}}>
-                         <div style={{fontWeight:700,fontSize:11,color:"#fff"}}>{f.t}</div>
-                         <div style={{fontSize:9,color:"rgba(255,255,255,.3)"}}>{f.d}</div>
-                       </div>
-                       <span style={{color:"#00ff88",fontSize:11}}>✓</span>
-                     </div>
-                   ))}
-                   <button onClick={()=>setShowUpgrade(true)}
-                     style={{width:"100%",maxWidth:280,padding:"12px",background:"#00ff88",border:"none",borderRadius:10,fontWeight:800,fontSize:13,color:"#000",cursor:"pointer",fontFamily:"'Space Mono',monospace",marginTop:4}}>
-                     ⚡ Unlock — $29/mo Early Access →
-                   </button>
-                 </div>
+                <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "radial-gradient(circle at center, rgba(0,255,136,0.03) 0%, rgba(6,6,8,1) 70%)" }}>
+            <div style={{ background: "#0a0e16", border: "1px solid #1a2f45", borderRadius: 16, width: "100%", maxWidth: 440, overflow: "hidden" }}>
+              <div style={{ padding: "20px 24px", borderBottom: "1px solid #1a2f45", background: "linear-gradient(180deg, rgba(0,255,136,0.05) 0%, rgba(10,14,22,0) 100%)" }}>
+                <div style={{ fontSize: 10, color: "#00ff88", fontWeight: 800, ...M, letterSpacing: 1.5, marginBottom: 8 }}>PRO FEATURE</div>
+                <h2 style={{ fontWeight: 800, fontSize: 24, color: "#fff", marginBottom: 4, fontFamily: "'Syne', sans-serif" }}>Budget Advisor</h2>
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", lineHeight: 1.4 }}>Find the absolute best pack for your wallet based on real-time buyback density.</p>
+              </div>
+
+              <div style={{ padding: "24px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 20 }}>
+                  <div>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
+                      <span style={{ fontWeight: 800, fontSize: 36, color: "#fff", ...M }}>$29</span>
+                      <span style={{ fontSize: 14, color: "rgba(255,255,255,.3)", ...M }}>/mo</span>
+                    </div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 9, color: "#ff3860", fontWeight: 700, ...M }}>79/100 Spots Claimed</div>
+                    <div style={{ height: 4, width: 120, background: "#1a2f45", borderRadius: 2, marginTop: 6, overflow: "hidden" }}>
+                      <div style={{ height: "100%", width: "79%", background: "#00ff88" }} />
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
+                  {[
+                    { i: "💰", t: "Max Efficiency", d: "Packs that print cash" },
+                    { i: "🎯", t: "Buyback Focus", d: "After all hidden fees" },
+                    { i: "⚡", t: "Live Signals", d: "Strong Buy / Skip" },
+                    { i: "💡", t: "Fee Breakdown", d: "See true costs" }
+                  ].map(f => (
+                    <div key={f.t} style={{ display: "flex", gap: 10 }}>
+                      <span style={{ fontSize: 16 }}>{f.i}</span>
+                      <div style={{textAlign: "left"}}>
+                        <div style={{ fontWeight: 700, fontSize: 11, color: "#fff" }}>{f.t}</div>
+                        <div style={{ fontSize: 9, color: "rgba(255,255,255,0.3)" }}>{f.d}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <button onClick={() => setShowUpgrade(true)} style={{
+                  width: "100%", padding: "14px", background: "#00ff88", color: "#000", border: "none", borderRadius: 8,
+                  fontWeight: 800, fontSize: 14, cursor: "pointer", ...M, boxShadow: "0 4px 20px rgba(0,255,136,0.2)"
+                }}>
+                  Claim Your $29/mo Spot →
+                </button>
+              </div>
+            </div>
+          </div>
                ):(
                  <div style={{flex:1,overflowY:"auto",padding:16}}>
                    <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
