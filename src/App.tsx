@@ -945,8 +945,8 @@ function Dashboard(){
               </>
             )}
 
-            {/* ═══ PREMIUM BUDGET ADVISOR (PRO LOCKED) ═══ */}
-            {data && view === "budget" && (!isPro ? (
+           {/* ═══ PREMIUM BUDGET ADVISOR (PRO LOCKED) ═══ */}
+            {data && view === "budget" && !isPro && (
               <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "radial-gradient(circle at center, rgba(0,255,136,0.03) 0%, rgba(6,6,8,1) 70%)", minHeight: "80vh" }}>
                 <div style={{ background: "#0a0e16", border: "1px solid #1a2f45", borderRadius: 16, width: "100%", maxWidth: 440, overflow: "hidden" }}>
                   <div style={{ padding: "20px 24px", borderBottom: "1px solid #1a2f45", background: "linear-gradient(180deg, rgba(0,255,136,0.05) 0%, rgba(10,14,22,0) 100%)" }}>
@@ -997,8 +997,10 @@ function Dashboard(){
                   </div>
                 </div>
               </div>
-            ) : (
-              data && view === "budget" && (
+            )}
+
+            {/* ═══ BUDGET ADVISOR (PRO UNLOCKED) ═══ */}
+            {data && view === "budget" && isPro && (
                  <div style={{padding: "24px", maxWidth: "800px", margin: "0 auto"}}>
                    <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
                    <p style={{fontSize:12,color:"rgba(255,255,255,.3)",lineHeight:1.6,maxWidth:560,marginBottom:16}}>Tell us your budget. We find the best pack ranked by real buyback EV — actual cash after all fees.</p>
@@ -1053,7 +1055,6 @@ function Dashboard(){
                      );
                    })}
                  </div>
-              )
             )}
 
             {/* ═══ PULL FEED ═══ */}
