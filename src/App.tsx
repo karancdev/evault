@@ -558,9 +558,11 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
 // ─── 🔥 BLACK BOX WIDGET ───
 function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
+  const sg=sig(pack.evRatio);
   
   return(
     <div style={{background:"#0d1220",border:!isPro ? "1px solid #ffd166" : "1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"9px 12px",display:"flex",alignItems:"center",gap:11}}>
+      {/* IMAGE: Hard blurred for free users */}
       <div style={{width:36,height:50,background:"#060608",borderRadius:4,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0, position:"relative"}}>
         <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"contain", filter: isPro ? "none" : "blur(20px) brightness(0.2)"}} />
         {!isPro && <span style={{position:"absolute"}}>🔒</span>}
@@ -568,6 +570,7 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
 
       <div style={{flex:1,minWidth:0}}>
         <div style={{fontSize:7,color:"#00ff88",letterSpacing:1.5,...M,fontWeight:700,marginBottom:3}}>TOP PROFIT OPPORTUNITY</div>
+        {/* NAME: Hidden for free users */}
         <div style={{fontWeight:800,fontSize:13,color:isPro?"#fff":"#ffd166",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,marginBottom:5}}>
           {isPro ? pack.name : "HIDDEN ALPHA SIGNAL"}
         </div>
@@ -583,9 +586,10 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
           </div>
         </div>
       </div>
-      <div style={{color:"#ffd166",background:"rgba(255,209,102,.1)", border:"1px solid #ffd166", padding:"4px 8px", borderRadius:4, fontSize:9, fontWeight:800, ...M}}>
-        {isPro ? "UNLOCKED" : "🔒 PRO"}
-      </div>
+      {/* SIGNAL: Always show signal to build FOMO */}
+      <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd,alignSelf:"flex-start" as const}}>
+        {sg.label} {!isPro && " 🔒"}
+      </span>
     </div>
   );
 }
@@ -869,7 +873,6 @@ function Dashboard(){
              <FullPackPage sel={sel} isPro={isPro} alerts={alerts} histData={histData} allPulls={data?.recentPulls || []} onClose={()=>setSel(null)} onUpgrade={()=>setShowUpgrade(true)} onToggleAlert={toggleAlert} />
           ) : (
              <>
-               {/* ═══ EV TERMINAL ═══ */}
                {data&&view==="packs"&&(
                  <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
                    <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
@@ -883,7 +886,7 @@ function Dashboard(){
                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
                        {[
                          {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,s:"above break-even",vc:"#00ff88"},
-                         // 🔥 THE FIX: Header name hidden for Free Users
+                         // 🔥 HEADER FIX: Hide name for free users
                          {l:"BEST EV NOW",v:$x(best?.evRatio??0),s:isPro ? (best?.name ?? "—") : "HIDDEN ALPHA PACK",vc:"#00ff88"},
                          {l:"PULLS TRACKED",v:`${data.totalPulls}`,s:data.isLive?"live data":"sample",vc:"#fff"},
                          {l:"MARKET AVG EV",v:$x(data.avgEV),s:data.avgEV>=1?"Market healthy":"Below EV",vc:data.avgEV>=1?"#00ff88":"#ff3860"},
@@ -894,8 +897,7 @@ function Dashboard(){
                            <div style={{fontSize:9,color:"rgba(255,255,255,.3)",marginTop:3}}>{s.s}</div>
                          </div>
                        ))}
-                       {/* 🔥 THE FIX: BestPackCard component Call */}
-                       {best&&<BestPackCard pack={best} isPro={isPro}/>}
+                       {best&&<BestPackCard pack={best} isPro={isPro} />}
                      </div>
                    </div>
 
@@ -926,7 +928,7 @@ function Dashboard(){
                          const isGathering = d.action.includes("GATHERING");
                          const evColor2 = isGathering ? "#3a5068" : evc(pack.evRatio);
                          
-                         // 🔥 THE FIX: GHOST GRID LOGIC
+                         // 🔥 GHOST LOGIC FOR GRID
                          const isProUser = isPro;
                          const displayName = isProUser ? pack.name : `PRIVATE ALPHA SIGNAL #${idx+1}`;
 
@@ -938,15 +940,15 @@ function Dashboard(){
                                  
                                  {/* HIDE IMAGE */}
                                  <div style={{width:44,height:58,borderRadius:7,overflow:"hidden",background:"#060608",border:"1px solid rgba(255,255,255,.07)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0, position:"relative"}}>
-                                   <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"cover", filter: isProUser ? "none" : "blur(20px) brightness(0.2)"}} />
+                                   <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"cover", filter: isProUser ? "none" : "blur(25px) brightness(0.1)"}} />
                                    {!isProUser && <span style={{position:"absolute", fontSize: 14}}>🔒</span>}
                                  </div>
 
                                  <div style={{flex:1,minWidth:0}}>
                                    <div style={{fontSize:8,color:"rgba(255,255,255,.3)",marginBottom:2,...M}}>
                                      {/* HIDE CATEGORY */}
-                                     <span style={{display:"inline-block",width:5,height:5,borderRadius:"50%",background:isProUser ? catC : "#1e3a50",marginRight:3,verticalAlign:"middle"}}/>
-                                     {isProUser ? pack.category : "CONFIDENTIAL CATEGORY"}
+                                     <span style={{display:"inline-block",width:5,height:5,borderRadius:"50%",background:isProUser ? catC : "#1a2a3a",marginRight:3,verticalAlign:"middle"}}/>
+                                     {isProUser ? pack.category : "CONFIDENTIAL DATA"}
                                    </div>
                                    {/* HIDE NAME */}
                                    <div style={{fontWeight:800,fontSize:14,color:isProUser?"#fff":"#ffd166",lineHeight:1.2,marginBottom:2}}>
@@ -954,7 +956,7 @@ function Dashboard(){
                                    </div>
                                    {/* HIDE PRICE & PULLS */}
                                    <div style={{fontSize:10,color:isProUser ? "rgba(255,255,255,.3)" : "#ff3860", fontWeight: isProUser ? 400 : 800}}>
-                                     {isProUser ? `$${pack.price}.00 · ${pack.pullCount??0} pulls` : "DETAILS ENCRYPTED 🔒"}
+                                     {isProUser ? `$${pack.price}.00 · ${pack.pullCount??0} pulls` : "PRICE ENCRYPTED 🔒"}
                                    </div>
                                  </div>
                                </div>
@@ -966,15 +968,19 @@ function Dashboard(){
                                  </div>
                                  <div style={{background:"#060608",borderRadius:6,padding:"7px 9px",border:`1px solid rgba(255,255,255,.05)`}}>
                                    <div style={{fontSize:7,color:"#ffd166",...M,marginBottom:2}}>BUYBACK EV ★</div>
-                                   {/* UNHIDE BUYBACK EV */}
+                                   {/* 🔥 UNHIDE BUYBACK EV */}
                                    <div style={{fontWeight:800,fontSize:20,color:pack.buybackEv >= 1 ? "#00ff88" : "#ff3860",lineHeight:1,...M}}>{$x(pack.buybackEv)}</div>
                                  </div>
                                </div>
                              </div>
                              <div className="pcard-bot" style={{background:isGathering ? "rgba(79,143,255,.05)" : "rgba(0,0,0,.2)"}}>
                                 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-                                  <span style={{fontWeight:800,fontSize:13,color:d.c,...M}}>{isProUser ? d.action : "🔒 REVEAL SIGNAL"}</span>
-                                  <span style={{fontSize:10,color:"rgba(255,255,255,.4)",...M}}>{isProUser ? "Analysis →" : "Unlock Now →"}</span>
+                                  {/* 🔥 UNHIDE SIGNAL */}
+                                  <div style={{display:"flex", alignItems:"center", gap:6}}>
+                                    <span style={{fontWeight:800,fontSize:13,color:d.c,...M}}>{d.action}</span>
+                                    {!isProUser && <span style={{fontSize:12}}>🔒</span>}
+                                  </div>
+                                  <span style={{fontSize:10,color:"rgba(255,255,255,.4)",...M}}>{isProUser ? "Analysis →" : "Unlock to Buy →"}</span>
                                 </div>
                              </div>
                            </div>
