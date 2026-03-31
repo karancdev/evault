@@ -31,6 +31,7 @@ function sig(ev:number){
   return          {label:"BELOW EV",   c:"#ff3860",bg:"rgba(255,56,96,.12)", bd:"rgba(255,56,96,.28)"};
 }
 
+// 🎯 ACCURATE TIER ENGINE
 function getTier(fmv: number, packPrice: number) {
   const ratio = fmv / packPrice;
   if (ratio >= 10.0) return { label: 'CHASE', c: '#ffd166', bg: 'rgba(255,209,102,.1)' };
@@ -40,6 +41,7 @@ function getTier(fmv: number, packPrice: number) {
   return { label: 'COMMON', c: '#8898aa', bg: 'rgba(136,152,170,.1)' };
 }
 
+// UPGRADED DECISION ENGINE
 function dec(pack:any){
   const bb=pack.buybackEv, ev=pack.evRatio, dep=pack.depleting, rest=pack.isRestocked;
   const pullCount = pack.pullCount ?? pack.totalPulls ?? 0;
@@ -169,16 +171,16 @@ function useEvHistory(){
   return data;
 }
 
-// 📈 BULLETPROOF, SIMPLE TRADINGVIEW EV CHART (No Timeframe Filters)
-function EVChart({pack, histData, w=800, h=160}:{pack:any; histData:HistData; w?:number; h?:number}){
+// 📈 BULLETPROOF, SIMPLE TRADINGVIEW EV CHART (No Timeframes, Clean Code)
+function EVChart({pack, histData, w=800, h=150}:{pack:any; histData:HistData; w?:number; h?:number}){
   const M = {fontFamily:"'Space Mono',monospace"};
   const color = evc(pack.evRatio);
-  const hist = histData[pack.id] || [];
+  let hist = histData[pack.id] || [];
 
   if (!hist || hist.length < 2) {
     return (
       <div style={{height: h, display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
-        <span style={{fontSize:11, color:"rgba(255,255,255,0.3)", ...M}}>Gathering 24h market data...</span>
+        <span style={{fontSize:11, color:"rgba(255,255,255,0.3)", ...M}}>Gathering market data...</span>
       </div>
     );
   }
@@ -189,7 +191,7 @@ function EVChart({pack, histData, w=800, h=160}:{pack:any; histData:HistData; w?
   
   const rawMn = Math.min(...pts);
   const rawMx = Math.max(...pts);
-  const padding = (rawMx - rawMn) * 0.1 || 0.005; // Zigzag zoom
+  const padding = (rawMx - rawMn) * 0.1 || 0.005; // ⚡ ZIGZAG TIGHT ZOOM
   const mn = rawMn - padding;
   const mx = rawMx + padding;
   const rng = mx - mn;
@@ -301,6 +303,11 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.fi{animation:fi .2s ease both}
+@keyframes si{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.si{animation:si .2s ease both}
 
 @media(max-width:768px){
   .nav{padding:0 10px;gap:6px;height:52px;overflow-x:auto}
@@ -513,6 +520,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
         </a>
       </div>
 
+      {/* ─── UPGRADED SCARCITY LOCK SCREEN ─── */}
       {!isPro ? (
         <div style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16, padding:40, textAlign:"center" as const}}>
           <div style={{fontWeight:800, fontSize:28, color:"#fff"}}>Full Analysis is Pro</div>
@@ -578,12 +586,13 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
             </div>
           </div>
 
-          <div style={{display:"grid", gridTemplateColumns:"2fr 1fr", gap:16}}>
+          {/* 🔥 THE CSS GRID FIX: added alignItems:"start" to prevent the chart box from stretching massively */}
+          <div style={{display:"grid", gridTemplateColumns:"2fr 1fr", gap:16, alignItems:"start"}}>
             <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20}}>
               <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16}}>
                 <h3 style={{fontSize:14, fontWeight:800, color:"#fff", margin:0, ...M}}>CALIBRATED EV TREND (24H)</h3>
               </div>
-              <EVChart pack={p} histData={histData} w={800} h={160} />
+              <EVChart pack={p} histData={histData} w={800} h={150} />
             </div>
 
             <div style={{display:"flex", flexDirection:"column", gap:16}}>
@@ -716,7 +725,7 @@ function Dashboard(){
   const {openSignIn} = useClerk();
   const isPro = !!(user?.publicMetadata?.plan && user.publicMetadata.plan !== 'free');
   
-  const [sort,setSort]         =useState<"ev"|"bb"|"decision"|"price">("decision");
+  const [sort,setSort]         =useState<"ev"|"bb"|"decision"|"wr"|"price">("decision");
   const [showUpgrade,setShowUpgrade] = useState(false);
   const [tab,setTab]           =useState("all");
   const histData               =useEvHistory();
@@ -770,8 +779,15 @@ function Dashboard(){
             setPushSub(newSub); setIsSubscribed(true);
             const p256dh=btoa(String.fromCharCode(...new Uint8Array(newSub.getKey("p256dh")!)));
             const auth=btoa(String.fromCharCode(...new Uint8Array(newSub.getKey("auth")!)));
+            
+            // 🔥 USER ID FIX: Connect phone alerts to exact user
             fetch("/api/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},
-              body:JSON.stringify({subscription:{endpoint:newSub.endpoint,keys:{p256dh,auth}},packIds:[],alertOnEv:true,alertOnBuyback:true,evThreshold:1.0,alertType:"all"})
+              body:JSON.stringify({
+                  subscription:{endpoint:newSub.endpoint,keys:{p256dh,auth}},
+                  packIds:[],
+                  userId: user?.id,
+                  alertOnEv:true,alertOnBuyback:true,evThreshold:1.0,alertType:"all"
+              })
             }).catch(()=>{});
           }catch(e){}
           return;
@@ -779,12 +795,14 @@ function Dashboard(){
         setPushSub(existingSub); setIsSubscribed(true);
         const p256dh=btoa(String.fromCharCode(...new Uint8Array(existingSub.getKey("p256dh")!)));
         const auth=btoa(String.fromCharCode(...new Uint8Array(existingSub.getKey("auth")!)));
+        
+        // 🔥 USER ID FIX
         fetch("/api/subscribe-refresh",{method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({endpoint:existingSub.endpoint,p256dh,auth})
+          body:JSON.stringify({endpoint:existingSub.endpoint,p256dh,auth,userId: user?.id})
         }).catch(()=>{});
       }
     }).catch(()=>{});
-  },[]);
+  },[user?.id]);
 
   useEffect(() => {
     if (data && data.packs) {
@@ -838,11 +856,18 @@ function Dashboard(){
     try{
       const p256dh=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("p256dh")!)));
       const auth=btoa(String.fromCharCode(...new Uint8Array(sub.getKey("auth")!)));
+      
+      // 🔥 USER ID FIX
       await fetch("/api/subscribe",{ method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({ subscription:{endpoint:sub.endpoint,keys:{p256dh,auth}}, packIds,alertOnEv:true,alertOnBuyback:true,evThreshold:1.0,alertType:'all' }),
+        body:JSON.stringify({ 
+            subscription:{endpoint:sub.endpoint,keys:{p256dh,auth}}, 
+            packIds,
+            userId: user?.id,
+            alertOnEv:true,alertOnBuyback:true,evThreshold:1.0,alertType:'all' 
+        }),
       });
     }catch{}
-  },[]);
+  },[user?.id]);
 
   const toggleDebounce=useRef<Record<string,number>>({});
   const toggleAlert=useCallback(async(packId:string)=>{
@@ -886,6 +911,7 @@ function Dashboard(){
     if (sort==="decision") return scoreB - scoreA;
     if (sort==="ev") return (scoreB<0?-100:b.evRatio) - (scoreA<0?-100:a.evRatio);
     if (sort==="bb") return (scoreB<0?-100:b.buybackEv) - (scoreA<0?-100:a.buybackEv);
+    if (sort==="wr") return (scoreB<0?-100:b.winRate) - (scoreA<0?-100:a.winRate);
     return a.price-b.price;
   }):[];
 
