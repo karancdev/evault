@@ -557,19 +557,39 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
   );
 }
 
-function BestPackCard({pack}:{pack:Pack}){
+function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
   const sg=sig(pack.evRatio);
+  
   return(
-    <div style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"9px 12px",display:"flex",alignItems:"center",gap:11}}>
-      <img src={packImg(pack.id)} alt="" style={{width:36,height:50,objectFit:"contain",flexShrink:0}} onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}}/>
+    <div style={{background:"#0d1220",border:!isPro ? "1px solid #ffd166" : "1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"9px 12px",display:"flex",alignItems:"center",gap:11}}>
+      {/* IMAGE: Blurred for free users */}
+      <div style={{width:36,height:50,background:"#060608",borderRadius:4,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0, position:"relative"}}>
+        <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"contain", filter: isPro ? "none" : "blur(12px)"}} />
+        {!isPro && <span style={{position:"absolute"}}>🔒</span>}
+      </div>
+
       <div style={{flex:1,minWidth:0}}>
-        <div style={{fontSize:7,color:"#00ff88",letterSpacing:1.5,...M,fontWeight:700,marginBottom:3}}>BEST VALUE RIGHT NOW</div>
-        <div style={{fontWeight:800,fontSize:13,color:"#fff",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,marginBottom:5}}>{pack.name}</div>
+        <div style={{fontSize:7,color:"#00ff88",letterSpacing:1.5,...M,fontWeight:700,marginBottom:3}}>TOP PROFIT OPPORTUNITY</div>
+        {/* NAME: Hidden for free users */}
+        <div style={{fontWeight:800,fontSize:13,color:isPro?"#fff":"#ffd166",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,marginBottom:5}}>
+          {isPro ? pack.name : "SECRET ALPHA PACK"}
+        </div>
+        
         <div style={{display:"flex",gap:14}}>
-          {([["EV",$x(pack.evRatio),"#00ff88"],["WIN RATE",$p(pack.winRate),pack.winRate>=.5?"#00ff88":"#ffd166"],["BUYBACK",$x(pack.buybackEv),pack.buybackEv>=1?"#00ff88":"#ff3860"]] as [string,string,string][]).map(([l,v,c])=>
-            <div key={l}><div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M}}>{l}</div><div style={{fontWeight:800,fontSize:13,color:c,...M}}>{v}</div></div>
-          )}
+          {/* MATH: Now visible for everyone */}
+          <div>
+            <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M}}>CALIBRATED EV</div>
+            <div style={{fontWeight:800,fontSize:13,color:"#00ff88",...M}}>{$x(pack.evRatio)}</div>
+          </div>
+          <div>
+            <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M}}>BUYBACK EV ★</div>
+            <div style={{fontWeight:800,fontSize:13,color:pack.buybackEv >= 1 ? "#00ff88" : "#ff3860",...M}}>{$x(pack.buybackEv)}</div>
+          </div>
+          <div>
+            <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M}}>WIN RATE</div>
+            <div style={{fontWeight:800,fontSize:13,color:"#fff",...M}}>{$p(pack.winRate)}</div>
+          </div>
         </div>
       </div>
       <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd,alignSelf:"flex-start" as const}}>{sg.label}</span>
