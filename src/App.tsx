@@ -1118,7 +1118,7 @@ function AppRouter(){
   const { openSignIn } = useClerk();
 
   useEffect(() => {
-    const p = newSearchParams(window.location.search);
+    const p = new URLSearchParams(window.location.search); // ✅ THIS IS THE FIX
     if(p.get('checkout')==='success' || p.get('upgrade')==='1' || p.get('app')==='1') {
       setShowApp(true);
     }
