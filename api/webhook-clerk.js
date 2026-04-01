@@ -1,5 +1,22 @@
 import { Webhook } from 'svix';
 
+// 🛑 CRITICAL: We must disable the default Next.js body parser
+// so we can read the raw body string to verify the Svix signature.
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
+// Helper function to read the raw body stream
+async function buffer(readable) {
+  const chunks = [];
+  for await (const chunk of readable) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 const SUPABASE_URL = 'https://mhsbszeeepiqfypyejys.supabase.co';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const CLERK_WEBHOOK_SECRET = process.env.CLERK_WEBHOOK_SECRET;
@@ -15,7 +32,9 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Missing svix headers' });
   }
 
-  const payload = JSON.stringify(req.body);
+  // 🛑 Read the RAW untouched payload string
+  const payloadBuffer = await buffer(req);
+  const payload = payloadBuffer.toString();
   const wh = new Webhook(CLERK_WEBHOOK_SECRET);
 
   let evt;
@@ -26,6 +45,7 @@ export default async function handler(req, res) {
       'svix-signature': svix_signature,
     });
   } catch (err) {
+    console.error('Webhook Verification Failed:', err.message);
     return res.status(401).json({ error: 'Invalid webhook signature' });
   }
 
