@@ -273,7 +273,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 
 .sig-badge{display:inline-block;padding:3px 9px;border-radius:5px;font-size:8px;font-weight:700;letter-spacing:.8px;border:1px solid;font-family:'Space Mono',monospace;white-space:nowrap;text-transform:uppercase}
 
-.pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;padding:12px}
+.pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:16px 20px}
 
 .pcard{background:#0d1220;border:1px solid rgba(255,255,255,.07);border-radius:14px;cursor:pointer;transition:all .2s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden}
 .pcard:hover{border-color:rgba(255,255,255,.15);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.6)}
@@ -357,6 +357,9 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 
   .pack-grid{grid-template-columns:1fr;gap:8px;padding:8px} /* 1 Column full width */
   .ticker-wrap{display:none} /* Hides Ticker to save space */
+}
+@media(max-width:480px){
+  .pcard-top{padding:10px 10px 8px}
 }
 `;
 
@@ -605,6 +608,7 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
   
   return(
     <div style={{background:"#0d1220",border:!isPro ? "1px solid #ffd166" : "1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"9px 12px",display:"flex",alignItems:"center",gap:11}}>
+      {/* IMAGE: Hard blurred for free users */}
       <div style={{width:36,height:50,background:"#060608",borderRadius:4,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0, position:"relative"}}>
         <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"contain", filter: isPro ? "none" : "blur(20px) brightness(0.2)"}} />
         {!isPro && <span style={{position:"absolute"}}>🔒</span>}
@@ -612,6 +616,7 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
 
       <div style={{flex:1,minWidth:0}}>
         <div style={{fontSize:7,color:"#00ff88",letterSpacing:1.5,...M,fontWeight:700,marginBottom:3}}>TOP PROFIT OPPORTUNITY</div>
+        {/* NAME: Hidden for free users */}
         <div style={{fontWeight:800,fontSize:13,color:isPro?"#fff":"#ffd166",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,marginBottom:5}}>
           {isPro ? pack.name : "HIDDEN ALPHA SIGNAL"}
         </div>
@@ -627,6 +632,7 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
           </div>
         </div>
       </div>
+      {/* SIGNAL: Always show signal to build FOMO */}
       <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd,alignSelf:"flex-start" as const}}>
         {sg.label} {!isPro && " 🔒"}
       </span>
@@ -876,21 +882,41 @@ function Dashboard(){
       </nav>
 
       <div className="mobile-main-area" style={{flex:1,display:"flex",overflow:"hidden"}}>
-        <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden"}}>
-          <div style={{padding:"9px 10px 3px",fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M}}>WORKSPACE</div>
-          {([["packs","⚡","EV Terminal"],["budget","💰","Budget Advisor"],["feed","📋","Pull Feed"]] as [string,string,string][]).map(([v,ico,lbl])=>(
-            <button key={v} className={`sb-btn${view===v?" on":""}`} onClick={()=>{setView(v as any); setSel(null);}} style={{borderLeftColor:view===v?"#00ff88":"transparent",background:view===v?"rgba(255,255,255,.025)":"transparent",color:view===v?"#c8dff0":"#3a5068"}}>
-              <span style={{flexShrink:0}}>{ico}</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,flex:1}}>{lbl}</span>
+        {/* 💥 SIDEBAR CONDITIONALLY HIDDEN ON PC WHEN PACK IS SELECTED */}
+        {!sel && (
+          <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+            <div style={{padding:"9px 10px 3px",fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M}}>WORKSPACE</div>
+            {([["packs","⚡","EV Terminal"],["budget","💰","Budget Advisor"],["feed","📋","Pull Feed"]] as [string,string,string][]).map(([v,ico,lbl])=>(
+              <button key={v} className={`sb-btn${view===v?" on":""}`} onClick={()=>{setView(v as any); setSel(null);}} style={{borderLeftColor:view===v?"#00ff88":"transparent",background:view===v?"rgba(255,255,255,.025)":"transparent",color:view===v?"#c8dff0":"#3a5068"}}>
+                <span style={{flexShrink:0}}>{ico}</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,flex:1}}>{lbl}</span>
+              </button>
+            ))}
+            <button className={`sb-btn${alertsOpen?" on":""}`} onClick={()=>isPro?setAlertsOpen(true):setShowUpgrade(true)} style={{borderLeftColor:alertsOpen?"#ffd166":"transparent",background:alertsOpen?"rgba(255,255,255,.025)":"transparent",color:alertsOpen?"#ffd166":"#3a5068"}}>
+              <span style={{flexShrink:0}}>🔔</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,flex:1}}>EV Alerts</span>
+              {isSubscribed ? <span style={{flexShrink:0,fontSize:7,fontWeight:700,color:"#00ff88",background:"rgba(0,255,135,.12)",padding:"2px 5px",borderRadius:3,...M}}>LIVE</span> : <span style={{flexShrink:0,fontSize:7,fontWeight:700,color:"#ffd166",background:"rgba(255,209,102,.1)",padding:"2px 5px",borderRadius:3,...M}}>SET UP</span>}
             </button>
-          ))}
-          <button className={`sb-btn${alertsOpen?" on":""}`} onClick={()=>isPro?setAlertsOpen(true):setShowUpgrade(true)} style={{borderLeftColor:alertsOpen?"#ffd166":"transparent",background:alertsOpen?"rgba(255,255,255,.025)":"transparent",color:alertsOpen?"#ffd166":"#3a5068"}}>
-            <span style={{flexShrink:0}}>🔔</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,flex:1}}>EV Alerts</span>
-            {isSubscribed ? <span style={{flexShrink:0,fontSize:7,fontWeight:700,color:"#00ff88",background:"rgba(0,255,135,.12)",padding:"2px 5px",borderRadius:3,...M}}>LIVE</span> : <span style={{flexShrink:0,fontSize:7,fontWeight:700,color:"#ffd166",background:"rgba(255,209,102,.1)",padding:"2px 5px",borderRadius:3,...M}}>SET UP</span>}
-          </button>
-          <div style={{marginTop:"auto",padding:10,borderTop:"1px solid rgba(255,255,255,.07)"}}>
-            <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",gap:6,fontSize:10,color:"rgba(255,255,255,.3)",textDecoration:"none"}}>🔗 Open Courtyard.io</a>
-          </div>
-        </aside>
+            
+            {/* 💥 RESTORED MARKETS IN DESKTOP SIDEBAR TO FIX EMPTY SPACE */}
+            <div style={{padding:"12px 10px 4px",marginTop:4,fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M}}>MARKETS</div>
+            {cats.map(c=>{
+              const packs=data?(c==="all"?data.packs:data.packs.filter(p=>p.category===c)):[];
+              const buyN=packs.filter(p=>dec(p).action.includes("BUY") || dec(p).action.includes("CONSIDER")).length;
+              const active=tab===c;
+              const color=c==="all"?"#00ff88":CAT_COLOR[c]??"#888";
+              return(
+                <button key={c} className={`sb-btn${active?" on":""}`} onClick={()=>{setTab(c);setView("packs");setSel(null);}} style={{borderLeftColor:active?color:"transparent",background:active?"rgba(255,255,255,.025)":"transparent",color:active?"#e8edf5":"#5a6a7a"}}>
+                  <span style={{width:6,height:6,borderRadius:"50%",background:color,flexShrink:0,display:"inline-block",marginRight:4}}/>
+                  <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" as const,flex:1}}>{c==="all"?"All Markets":catLabel(c)}</span>
+                  {buyN>0&&<span style={{flexShrink:0,fontSize:8,fontWeight:700,color:"#00ff88",background:"rgba(0,255,135,.08)",padding:"2px 5px",borderRadius:3,...M}}>{buyN}↑</span>}
+                </button>
+              );
+            })}
+
+            <div style={{marginTop:"auto",padding:10,borderTop:"1px solid rgba(255,255,255,.07)"}}>
+              <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",gap:6,fontSize:10,color:"rgba(255,255,255,.3)",textDecoration:"none"}}>🔗 Open Courtyard.io</a>
+            </div>
+          </aside>
+        )}
 
         <main style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
