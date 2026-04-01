@@ -57,6 +57,9 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
   const { isSignedIn } = useUser();
   const [stats,  setStats]  = useState<any>(null);
   const [pulls,  setPulls]  = useState<any[]>([]);
+  
+  // 🟢 State to control the Legal Modals
+  const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | 'refund' | null>(null);
 
   useEffect(()=>{
     fetch("/api/founding-stats").then(r=>r.json()).then(setStats).catch(()=>{});
@@ -259,13 +262,16 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
         .final-cta h2 em{color:var(--green);font-style:normal}
         .final-cta > p{font-size:16px;color:var(--muted);margin-bottom:36px;font-weight:300}
 
-        /* FOOTER */
+        /* FOOTER & LEGAL BUTTONS */
         footer{border-top:1px solid var(--border);padding:28px 48px;display:flex;justify-content:space-between;align-items:center}
         .foot-logo{font-family:var(--disp);font-size:18px;font-weight:800;color:var(--green)}
         .foot-links{display:flex;gap:24px;list-style:none}
         .foot-links a{font-size:13px;color:var(--muted);text-decoration:none;transition:color .2s}
         .foot-links a:hover{color:var(--text)}
-        .foot-copy{font-family:var(--mono);font-size:11px;color:var(--muted)}
+        .foot-copy{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:12px}
+        
+        .legal-btn{background:none;border:none;font-size:13px;color:var(--muted);cursor:pointer;font-family:var(--sans);transition:color .2s;padding:0}
+        .legal-btn:hover{color:var(--text)}
 
         /* ── MOBILE RESPONSIVE ── */
         @media(max-width:768px){
@@ -312,7 +318,7 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
           .final-cta h2{font-size:28px}
 
           footer{flex-direction:column;gap:16px;text-align:center;padding:24px 20px}
-          .foot-links{justify-content:center}
+          .foot-links{justify-content:center; flex-wrap: wrap}
         }
 
         @media(max-width:480px){
@@ -505,11 +511,11 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
         <p className="sec-sub">Six tools — three exclusive to PackPulse — that give you a real edge on every pull.</p>
         <div className="feat-grid">
           {[
-            {icon:"📊",name:"Live EV Ratio",          tag:"Real-time · Free",   desc:"Decay-weighted averages across 5M+ pulls. Updated every 30s. Not naive midpoints — real calibrated expected value.",            tc:"var(--green)"},
+            {icon:"📊",name:"Live EV Ratio",         tag:"Real-time · Free",   desc:"Decay-weighted averages across 5M+ pulls. Updated every 30s. Not naive midpoints — real calibrated expected value.",            tc:"var(--green)"},
             {icon:"📈",name:"EV History Charts",       tag:"Pro",                desc:"Watch EV move like a stock ticker. See exactly when packs cross above or below break-even and time your pull perfectly.",         tc:"#4f8fff"},
             {icon:"🎯",name:"Buyback EV",              tag:"Pro · Exclusive ★",  desc:"Real cash after Courtyard's 10% cut + 6% processing. The number that determines if you actually profit. Nobody else has this.",  tc:"#ffcc44"},
             {icon:"📋",name:"Live Pull Feed",          tag:"Real-time · Free",   desc:"Live feed of every recent pull with real card images, FMV values, grades, and pack source. See what's hitting right now.",        tc:"var(--green)"},
-            {icon:"🔔",name:"+EV Push Alerts",         tag:"Pro",                desc:"Instant push notifications when any pack crosses 1.2x buyback EV. Works when your browser is closed. Never miss a window.",      tc:"#ff6b6b"},
+            {icon:"🔔",name:"+EV Push Alerts",         tag:"Pro",                desc:"Instant push notifications when any pack crosses 1.2x buyback EV. Works when your browser is closed. Never miss a window.",       tc:"#ff6b6b"},
             {icon:"💰",name:"Budget Advisor",          tag:"Pro · Exclusive ★",  desc:"Tell us your budget. We instantly rank every pack by real buyback EV. The best pick for what you can spend, right now.",          tc:"#c77dff"},
           ].map((f,i)=>(
             <div key={i} className="feat">
@@ -721,16 +727,45 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
         </div>
       </div>
 
-      {/* ── FOOTER ── */}
+      {/* ── FOOTER WITH LEGAL LINKS ── */}
       <footer>
-        <div className="foot-logo">PackPulse</div>
+        <div>
+          <div className="foot-logo">PackPulse</div>
+          <div className="foot-copy">
+            © 2026 PackPulse · Not affiliated with Courtyard.io · Educational purposes only
+          </div>
+        </div>
         <ul className="foot-links">
-          <li><a href="#exclusive">Why Different</a></li>
-          <li><a href="#features">Features</a></li>
-          <li><a href="#pricing">Pricing</a></li>
+          <li><button className="legal-btn" onClick={() => setLegalModal('terms')}>Terms of Service</button></li>
+          <li><button className="legal-btn" onClick={() => setLegalModal('privacy')}>Privacy Policy</button></li>
+          <li><button className="legal-btn" onClick={() => setLegalModal('refund')}>Refund Policy</button></li>
         </ul>
-        <div className="foot-copy">© 2026 PackPulse · Not affiliated with Courtyard.io · Educational purposes only</div>
       </footer>
+
+      {/* ── LEGAL MODAL OVERLAY ── */}
+      {legalModal && (
+        <div onClick={() => setLegalModal(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",padding:"20px"}}>
+          <div onClick={e => e.stopPropagation()} style={{background:"#0a0e16",border:"1px solid #1a2f45",borderRadius:12,width:"100%",maxWidth:600,padding:"32px",position:"relative",maxHeight:"80vh",overflowY:"auto"}}>
+            <button onClick={() => setLegalModal(null)} style={{position:"absolute",top:20,right:24,background:"none",border:"none",color:"var(--muted)",fontSize:24,cursor:"pointer"}}>✕</button>
+            <h3 style={{fontFamily:"var(--disp)",fontSize:24,fontWeight:800,marginBottom:16,color:"#fff"}}>
+              {legalModal === 'terms' && "Terms of Service"}
+              {legalModal === 'privacy' && "Privacy Policy"}
+              {legalModal === 'refund' && "Refund and Cancellation Policy"}
+            </h3>
+            <div style={{fontSize:14,color:"var(--muted)",lineHeight:1.7,fontWeight:300}}>
+              {legalModal === 'terms' && (
+                <p>By subscribing to PackPulse, you agree to pay the stated monthly subscription fee. PackPulse is an analytical tool provided for educational and informational purposes only. We provide estimated EV (Expected Value) data based on market trends, but we do not guarantee profits, and we are not responsible for any financial losses incurred from purchasing packs. PackPulse is not affiliated with Courtyard.io.</p>
+              )}
+              {legalModal === 'privacy' && (
+                <p>PackPulse ("we", "our") respects your privacy. We collect basic account information (like your email address) securely through our authentication provider, Clerk, solely to provide you with access to our service. We do not sell or share your personal data with third parties. All payment processing is handled securely by Paddle, and we do not store your credit card information on our servers.</p>
+              )}
+              {legalModal === 'refund' && (
+                <p>You can cancel your PackPulse Pro subscription at any time through your account settings or by contacting us. Once canceled, you will retain access to Pro features until the end of your current billing cycle. We offer a 7-day money-back guarantee for your first payment. If you are not satisfied, please contact our support team within 7 days for a full refund.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
