@@ -4,6 +4,8 @@ import { ClerkProvider, useUser, useClerk, SignInButton, UserButton } from "@cle
 import { useCourtyardData } from "./hooks/use-courtyard-data";
 import { Pack, PullRecord } from "./data/packs";
 import LandingPage from "./LandingPage";
+// 🟢 PADDLE IMPORT ADDED HERE
+import { initializePaddle, Paddle } from '@paddle/paddle-js';
 
 const CLERK_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
 
@@ -65,22 +67,45 @@ function urlBase64ToUint8Array(b64:string){
 function UpgradeModal({onClose}:{onClose:()=>void}){
   const {user} = useUser();
   const [stats,setStats]   = useState<any>(null);
-  const [loading,setLoading] = useState(false);
+  
+  // 🟢 PADDLE STATE ADDED HERE
+  const [paddle, setPaddle] = useState<Paddle>();
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
 
   useEffect(()=>{ fetch("/api/founding-stats").then(r=>r.json()).then(setStats).catch(()=>{}); },[]);
 
-  const handleUpgrade = async () => {
-    if(!user) return;
-    setLoading(true);
-    try {
-      const res = await fetch("/api/checkout",{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({clerkUserId:user.id,email:user.primaryEmailAddress?.emailAddress}),
+  // 🟢 PADDLE INITIALIZATION ADDED HERE
+  useEffect(() => {
+    if (import.meta.env.VITE_PADDLE_CLIENT_TOKEN) {
+      initializePaddle({
+        environment: (import.meta.env.VITE_PADDLE_ENVIRONMENT as 'production' | 'sandbox') || 'production',
+        token: import.meta.env.VITE_PADDLE_CLIENT_TOKEN
+      }).then((paddleInstance) => {
+        if (paddleInstance) setPaddle(paddleInstance);
       });
-      const {url}=await res.json();
-      if(url) window.location.href=url;
-    } catch(e){} finally{setLoading(false);}
+    }
+  }, []);
+
+  // 🟢 PADDLE CHECKOUT LOGIC ADDED HERE (Replaced your old fetch logic)
+  const handleUpgrade = async () => {
+    if(!user || !paddle) return;
+    
+    paddle.Checkout.open({
+      settings: {
+        displayMode: 'overlay',
+        theme: 'dark',
+      },
+      items: [{
+        priceId: import.meta.env.VITE_PADDLE_PRICE_ID,
+        quantity: 1,
+      }],
+      customer: {
+        email: user.primaryEmailAddress?.emailAddress,
+      },
+      customData: {
+        clerkUserId: user.id, // Sends data to your webhook
+      },
+    });
   };
 
   const price     = stats?.currentPrice ?? 29;
@@ -139,15 +164,15 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
         </div>
         <div style={{padding:"20px 24px", borderTop:"1px solid #1a2f45", background:"#060608"}}>
           {user?(
-            <button onClick={handleUpgrade} disabled={loading} style={{width:"100%",padding:"14px",background:loading?"#1a2f45":"#00ff88",color:loading?"#fff":"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:loading?"not-allowed":"pointer",...M}}>
-              {loading?"Redirecting to checkout...":`Claim Your $${price}/mo Spot →`}
+            <button onClick={handleUpgrade} disabled={!paddle} style={{width:"100%",padding:"14px",background:!paddle?"#1a2f45":"#00ff88",color:!paddle?"#fff":"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:!paddle?"not-allowed":"pointer",...M}}>
+              {!paddle?"Loading Secure Checkout...":`Claim Your $${price}/mo Spot →`}
             </button>
           ):(
             <SignInButton mode="modal" forceRedirectUrl="/?upgrade=1">
               <button style={{width:"100%",padding:"14px",background:"#00ff88",color:"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:"pointer",...M}}>Sign In to Upgrade →</button>
             </SignInButton>
           )}
-          <div style={{display:"flex",justifyContent:"center",gap:16,fontSize:10,color:"rgba(255,255,255,.3)",...M, marginTop:12}}><span>✓ Cancel anytime</span><span>✓ Secure via Stripe</span></div>
+          <div style={{display:"flex",justifyContent:"center",gap:16,fontSize:10,color:"rgba(255,255,255,.3)",...M, marginTop:12}}><span>✓ Cancel anytime</span><span>✓ Secure via Paddle</span></div>
         </div>
       </div>
     </div>
@@ -1109,7 +1134,7 @@ function Dashboard(){
               </div>
             </div>
           </div>
-               ):(
+                ):(
                  <div style={{flex:1,overflowY:"auto",padding:16}}>
                    <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
                    <p style={{fontSize:12,color:"rgba(255,255,255,.3)",lineHeight:1.6,maxWidth:560,marginBottom:16}}>Tell us your budget. We find the best pack ranked by real buyback EV — actual cash after all fees.</p>
