@@ -742,7 +742,7 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
         </ul>
       </footer>
 
-      {/* ── LEGAL MODAL OVERLAY ── */}
+  {/* ── LEGAL MODAL OVERLAY ── */}
       {legalModal && (
         <div onClick={() => setLegalModal(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",padding:"20px"}}>
           <div onClick={e => e.stopPropagation()} style={{background:"#0a0e16",border:"1px solid #1a2f45",borderRadius:12,width:"100%",maxWidth:600,padding:"32px",position:"relative",maxHeight:"80vh",overflowY:"auto"}}>
@@ -754,18 +754,15 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
             </h3>
             <div style={{fontSize:14,color:"var(--muted)",lineHeight:1.7,fontWeight:300}}>
               {legalModal === 'terms' && (
-                <p>By subscribing to PackPulse, you agree to pay the stated monthly subscription fee. PackPulse is an analytical tool provided for educational and informational purposes only. We provide estimated EV (Expected Value) data based on market trends, but we do not guarantee profits, and we are not responsible for any financial losses incurred from purchasing packs. PackPulse is not affiliated with Courtyard.io.</p>
+                <p>By subscribing to PackPulse, you agree to pay the stated monthly subscription fee. PackPulse is an analytical tool provided for educational and informational purposes only. We provide estimated EV (Expected Value) data based on market trends, but we do not guarantee profits, and we are not responsible for any financial losses incurred from purchasing packs. PackPulse is not affiliated with Courtyard.io. For support or inquiries, contact us at <strong style={{color:"#00ff88"}}>hello@packpulse.app</strong>.</p>
               )}
               {legalModal === 'privacy' && (
-                <p>PackPulse ("we", "our") respects your privacy. We collect basic account information (like your email address) securely through our authentication provider, Clerk, solely to provide you with access to our service. We do not sell or share your personal data with third parties. All payment processing is handled securely by Paddle, and we do not store your credit card information on our servers.</p>
+                <p>PackPulse ("we", "our") respects your privacy. We collect basic account information (like your email address) securely through our authentication provider, Clerk, solely to provide you with access to our service. We do not sell or share your personal data with third parties. All payment processing is handled securely by Paddle, and we do not store your credit card information on our servers. Privacy questions? Email us at <strong style={{color:"#00ff88"}}>hello@packpulse.app</strong>.</p>
               )}
               {legalModal === 'refund' && (
-                <p>You can cancel your PackPulse Pro subscription at any time through your account settings or by contacting us. Once canceled, you will retain access to Pro features until the end of your current billing cycle. We offer a 7-day money-back guarantee for your first payment. If you are not satisfied, please contact our support team within 7 days for a full refund.</p>
+                <p>You can cancel your PackPulse Pro subscription at any time through your account settings or by emailing us at <strong style={{color:"#00ff88"}}>hello@packpulse.app</strong>. Once canceled, you will retain access to Pro features until the end of your current billing cycle. We offer a 7-day money-back guarantee for your first payment. If you are not satisfied, please contact our support team at <strong style={{color:"#00ff88"}}>hello@packpulse.app</strong> within 7 days for a full refund.</p>
               )}
             </div>
           </div>
         </div>
       )}
-    </div>
-  );
-}
