@@ -8,23 +8,12 @@ const BB=0.9*0.94;
 
 // 🟢 1. EXACT PRICE MAPPING
 const EXACT_PRICES = {
-  'pkmn-basic-pack': 10,
-  'pkmn-starter-pack': 25,
-  'pkmn-pro-pack': 50,
-  'pkmn-master-pack': 100,
-  'pkmn-platinum-pack': 500,
-  'pkmn-diamond-pack': 1000,
-  'pkmn-legend-pack': 2500,
-  'pkmn-sakura': 99,
+  'pkmn-basic-pack': 10, 'pkmn-starter-pack': 25, 'pkmn-pro-pack': 50, 'pkmn-master-pack': 100,
+  'pkmn-platinum-pack': 500, 'pkmn-diamond-pack': 1000, 'pkmn-legend-pack': 2500, 'pkmn-sakura': 99,
   'sealed-pokemon-booster': 10,
   
-  'baseball-starter-pack': 25,
-  'baseball-pro-pack': 50,
-  'baseball-master-pack': 100,
-  'baseball-ultra-pack': 250,
-  'baseball-platinum-pack': 500,
-  'baseball-diamond-pack': 1000,
-  'baseball-legend-pack': 2500,
+  'baseball-starter-pack': 25, 'baseball-pro-pack': 50, 'baseball-master-pack': 100, 'baseball-ultra-pack': 250,
+  'baseball-platinum-pack': 500, 'baseball-diamond-pack': 1000, 'baseball-legend-pack': 2500,
   'psa-10-opening-day-pack': 199,
 
   'basketball-starter-pack': 25, 'football-starter-pack': 25,
@@ -39,18 +28,11 @@ const EXACT_PRICES = {
   'soccer-master-pack': 100, 'hockey-master-pack': 100, 'onepiece-master-pack': 100, 'wildcard-master-pack': 100,
   'soccer-platinum-pack': 500, 
 
-  'sports-starter-pack': 25,
-  'sports-pro-pack': 50,
-  'sports-master-pack': 100,
-  'sports-platinum-pack': 500,
-  'sports-diamond-pack': 1000,
-  'sports-legend-pack': 2500,
+  'sports-starter-pack': 25, 'sports-pro-pack': 50, 'sports-master-pack': 100,
+  'sports-platinum-pack': 500, 'sports-diamond-pack': 1000, 'sports-legend-pack': 2500,
 
-  'comic-pro-pack': 50,
-  'modern-age-pack': 100,
-  'bronze-age-pack': 200,
-  'silver-age-pack': 500,
-  'comic-diamond-pack': 1000,
+  'comic-pro-pack': 50, 'modern-age-pack': 100, 'bronze-age-pack': 200,
+  'silver-age-pack': 500, 'comic-diamond-pack': 1000,
 };
 
 // 🛑 2. THE PRICE ENGINE
@@ -180,39 +162,50 @@ export default async function handler(req, res) {
     }
 
     const packs = [];
+    
+    // 🕵️ THE MTG DE-DUPLICATOR
+    let mtgCounter = 0;
+    const MTG_TIERS = [10, 25, 50]; 
+
     for(const vm of vms) {
-      const id = vm.id;
+      let id = vm.id;
       if(!id) continue;
       
-      const packPrice = getPrice(vm, id);
+      let packPrice = getPrice(vm, id);
+      let packName = vm.title ?? vm.name ?? id;
 
-      // 🕵️ TEMPORARY MTG TRACKER
-      if (id.toLowerCase().includes('magic') || id.toLowerCase().includes('mtg') || (vm.title && vm.title.toLowerCase().includes('magic'))) {
-        console.log(`🚨 MTG PACK DETECTED -> ID: "${id}" | Title: "${vm.title || vm.name}" | Current Engine Price: $${packPrice}`);
+      // 🛑 If it's the duplicated MTG pack, forcefully separate them
+      if (id.toLowerCase() === 'mtg-sealed-booster-3') {
+        packPrice = MTG_TIERS[mtgCounter] || 50; 
+        id = `mtg-sealed-booster-3-tier-${packPrice}`; // Make the ID unique so React doesn't bug out
+        
+        // Add the price to the title so it looks professional on the dashboard
+        if (packPrice > 10) {
+           packName = `Sealed Magic: The Gathering Booster ($${packPrice})`;
+        }
+        mtgCounter++;
       }
       
-      const odds  = oddsMap[id];
-      const pulls = pullStats[id];
+      const odds  = oddsMap[id] || oddsMap['mtg-sealed-booster-3']; // Keep mapping pulls correctly
+      const pulls = pullStats[id] || pullStats['mtg-sealed-booster-3']; 
       const oddsEvDollars = odds ? parseFloat(odds.expected_value) : 0;
       const pullCount  = pulls?.count ?? 0;
       const pullMedian = pulls?.median ?? 0;
 
-      // 🛑 THIS IS THE FIX: Fallback to 0 instead of deleting the pack!
       const evRatio = calibratedEV(oddsEvDollars, pullMedian, pullCount, packPrice) || 0;
 
       const buybackEv = evRatio * BB;
-      const winRate   = odds ? parseFloat(odds.win_rate_percent) : (pullCount > 0 ? pullsByPack[id].filter(f=>f>packPrice).length/pullCount : 0.3);
+      const winRate   = odds ? parseFloat(odds.win_rate_percent) : (pullCount > 0 ? (pullsByPack['mtg-sealed-booster-3'] || []).filter(f=>f>packPrice).length/pullCount : 0.3);
       const confidence = pullCount >= 50 ? 'HIGH' : pullCount >= 15 ? 'MEDIUM' : 'LOW';
       
-      // buildSignal naturally handles EV=0 if pullCount < 5
       const signal = buildSignal(evRatio, buybackEv, pullCount, confidence);
       const cat = catFromSlug(id);
 
       packs.push({
-        id, name: vm.title ?? vm.name ?? id, category: cat, categoryTitle: CAT_TITLE[cat] ?? cat,
+        id, name: packName, category: cat, categoryTitle: CAT_TITLE[cat] ?? cat,
         categoryColor: CAT_COLOR[cat] ?? '#888', price: packPrice, evRatio, buybackEv,
         calEv: evRatio * packPrice, winRate, pullCount, confidence, hasData: true, signal,
-        recentHistory: historyByPack[id] || [] 
+        recentHistory: historyByPack['mtg-sealed-booster-3'] || historyByPack[id] || [] 
       });
     }
 
