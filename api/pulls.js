@@ -6,7 +6,6 @@ const SB='https://mhsbszeeepiqfypyejys.supabase.co';
 const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
 const BB=0.9*0.94; 
 
-// 🟢 1. EXACT PRICE MAPPING
 const EXACT_PRICES = {
   'pkmn-basic-pack': 10, 'pkmn-starter-pack': 25, 'pkmn-pro-pack': 50, 'pkmn-master-pack': 100,
   'pkmn-platinum-pack': 500, 'pkmn-diamond-pack': 1000, 'pkmn-legend-pack': 2500, 'pkmn-sakura': 99,
@@ -35,7 +34,6 @@ const EXACT_PRICES = {
   'silver-age-pack': 500, 'comic-diamond-pack': 1000,
 };
 
-// 🛑 2. THE PRICE ENGINE
 function getPrice(vm, id) {
   const slug = (id || '').toLowerCase();
   if (EXACT_PRICES[slug]) return EXACT_PRICES[slug];
@@ -68,7 +66,7 @@ function getPrice(vm, id) {
   return 50;
 }
 
-// 🟢 3. PERFECT CATEGORY FILTERING
+// 🟢 SPLITTING TCG INTO COMICS & MTG
 function catFromSlug(id){
   const s = (id || '').toLowerCase();
   if(s.includes('pkmn') || s.includes('pokemon')) return 'pkmn';
@@ -79,15 +77,27 @@ function catFromSlug(id){
   if(s.includes('hockey')) return 'hockey';
   if(s.includes('onepiece') || s.includes('one-piece')) return 'onepiece';
   if(s.includes('wildcard') || s.includes('wild-card')) return 'wildcard';
-  if(s.includes('mtg') || s.includes('magic') || s.includes('comic') || s.includes('age-pack')) return 'tcg';
+  // Split happens here:
+  if(s.includes('mtg') || s.includes('magic')) return 'mtg';
+  if(s.includes('comic') || s.includes('age-pack')) return 'comics';
+  
   if(s.includes('watch')) return 'watches';
   if(s.includes('lucky')) return 'lucky';
   if(s.includes('sports')) return 'sports';
   return 'sports';
 }
 
-const CAT_TITLE={pkmn:'Pokémon',basketball:'Basketball',baseball:'Baseball',football:'Football',soccer:'Soccer',sports:'Sports',onepiece:'One Piece',wildcard:'Wildcard',hockey:'Hockey',tcg:'TCG / Comics',watches:'Watches',lucky:'Lucky'};
-const CAT_COLOR={pkmn:'#FFD700',basketball:'#FF6B35',baseball:'#4ECDC4',football:'#45B7D1',soccer:'#96CEB4',sports:'#FECA57',onepiece:'#FF6B6B',wildcard:'#A29BFE',hockey:'#74B9FF',tcg:'#6C5CE7',watches:'#DDA0DD',lucky:'#00CEC9'};
+const CAT_TITLE={
+  pkmn:'Pokémon', basketball:'Basketball', baseball:'Baseball', football:'Football', 
+  soccer:'Soccer', sports:'Sports', onepiece:'One Piece', wildcard:'Wildcard', 
+  hockey:'Hockey', comics:'Comics', mtg:'Magic The Gathering', watches:'Watches', lucky:'Lucky'
+};
+
+const CAT_COLOR={
+  pkmn:'#FFD700', basketball:'#FF6B35', baseball:'#4ECDC4', football:'#45B7D1', 
+  soccer:'#96CEB4', sports:'#FECA57', onepiece:'#FF6B6B', wildcard:'#A29BFE', 
+  hockey:'#74B9FF', comics:'#E84393', mtg:'#6C5CE7', watches:'#DDA0DD', lucky:'#00CEC9'
+};
 
 function slugFromAsset(a){const img=a.reveal_state?.sealed_pack_image??'';const m=img.match(/vending-machine\/([^\/]+)\/resources/);return m?.[1]??null;}
 
@@ -163,7 +173,7 @@ export default async function handler(req, res) {
 
     const packs = [];
     
-    // 🕵️ THE MTG DE-DUPLICATOR
+    // 🕵️ BRUTAL MTG DE-DUPLICATOR
     let mtgCounter = 0;
     const MTG_TIERS = [10, 25, 50]; 
 
@@ -174,20 +184,21 @@ export default async function handler(req, res) {
       let packPrice = getPrice(vm, id);
       let packName = vm.title ?? vm.name ?? id;
 
-      // 🛑 If it's the duplicated MTG pack, forcefully separate them
-      if (id.toLowerCase() === 'mtg-sealed-booster-3') {
+      // Force split MTG based on string match
+      const isMtgDupe = id.toLowerCase().includes('mtg-sealed-booster') || packName.toLowerCase().includes('sealed magic: the gathering booster');
+      if (isMtgDupe) {
         packPrice = MTG_TIERS[mtgCounter] || 50; 
-        id = `mtg-sealed-booster-3-tier-${packPrice}`; // Make the ID unique so React doesn't bug out
+        id = `mtg-booster-tier-${packPrice}`; // Brute force unique ID
         
-        // Add the price to the title so it looks professional on the dashboard
         if (packPrice > 10) {
            packName = `Sealed Magic: The Gathering Booster ($${packPrice})`;
         }
         mtgCounter++;
       }
       
-      const odds  = oddsMap[id] || oddsMap['mtg-sealed-booster-3']; // Keep mapping pulls correctly
-      const pulls = pullStats[id] || pullStats['mtg-sealed-booster-3']; 
+      const oddsTargetId = isMtgDupe ? 'mtg-sealed-booster-3' : id;
+      const odds  = oddsMap[oddsTargetId] || oddsMap[id]; 
+      const pulls = pullStats[oddsTargetId] || pullStats[id]; 
       const oddsEvDollars = odds ? parseFloat(odds.expected_value) : 0;
       const pullCount  = pulls?.count ?? 0;
       const pullMedian = pulls?.median ?? 0;
@@ -195,17 +206,17 @@ export default async function handler(req, res) {
       const evRatio = calibratedEV(oddsEvDollars, pullMedian, pullCount, packPrice) || 0;
 
       const buybackEv = evRatio * BB;
-      const winRate   = odds ? parseFloat(odds.win_rate_percent) : (pullCount > 0 ? (pullsByPack['mtg-sealed-booster-3'] || []).filter(f=>f>packPrice).length/pullCount : 0.3);
+      const winRate   = odds ? parseFloat(odds.win_rate_percent) : (pullCount > 0 ? (pullsByPack[oddsTargetId] || []).filter(f=>f>packPrice).length/pullCount : 0.3);
       const confidence = pullCount >= 50 ? 'HIGH' : pullCount >= 15 ? 'MEDIUM' : 'LOW';
       
       const signal = buildSignal(evRatio, buybackEv, pullCount, confidence);
-      const cat = catFromSlug(id);
+      const cat = catFromSlug(id); // Will correctly map to 'mtg' now
 
       packs.push({
         id, name: packName, category: cat, categoryTitle: CAT_TITLE[cat] ?? cat,
         categoryColor: CAT_COLOR[cat] ?? '#888', price: packPrice, evRatio, buybackEv,
         calEv: evRatio * packPrice, winRate, pullCount, confidence, hasData: true, signal,
-        recentHistory: historyByPack['mtg-sealed-booster-3'] || historyByPack[id] || [] 
+        recentHistory: historyByPack[oddsTargetId] || [] 
       });
     }
 
