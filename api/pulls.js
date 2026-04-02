@@ -185,6 +185,11 @@ export default async function handler(req, res) {
       if(!id) continue;
       
       const packPrice = getPrice(vm, id);
+
+      // 🕵️ TEMPORARY MTG TRACKER
+      if (id.toLowerCase().includes('magic') || id.toLowerCase().includes('mtg') || (vm.title && vm.title.toLowerCase().includes('magic'))) {
+        console.log(`🚨 MTG PACK DETECTED -> ID: "${id}" | Title: "${vm.title || vm.name}" | Current Engine Price: $${packPrice}`);
+      }
       
       const odds  = oddsMap[id];
       const pulls = pullStats[id];
