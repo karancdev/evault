@@ -50,64 +50,161 @@ interface PackConfig {
   category: string;
 }
 
+// 🟢 MASTER DICTIONARY: Expanded to cover all 50+ Courtyard Packs
 export const PACK_CONFIG: Record<string, PackConfig> = {
-  "pkmn-basic-pack":         { name: "Pokémon Basic",        slug: "pokemon-basic",    price: 10,  category: "Pokémon"    },
-  "pkmn-starter-pack":       { name: "Pokémon Starter",      slug: "pokemon-starter",  price: 25,  category: "Pokémon"    },
-  "pkmn-pro-pack":           { name: "Pokémon Pro",          slug: "pokemon-pro",      price: 50,  category: "Pokémon"    },
-  "pkmn-master-pack":        { name: "Pokémon Master",       slug: "pokemon-master",   price: 100, category: "Pokémon"    },
-  "pkmn-diamond-pack":       { name: "Pokémon Diamond",      slug: "pokemon-diamond",  price: 500, category: "Pokémon"    },
-  "baseball-starter-pack":   { name: "Baseball Starter",     slug: "baseball-starter", price: 25,  category: "Baseball"   },
-  "baseball-pro-pack":       { name: "Baseball Pro",         slug: "baseball-pro",     price: 50,  category: "Baseball"   },
-  "baseball-master-pack":    { name: "Baseball Master",      slug: "baseball-master",  price: 100, category: "Baseball"   },
-  "basketball-starter-pack": { name: "Basketball Starter",   slug: "bball-starter",    price: 25,  category: "Basketball" },
-  "basketball-pro-pack":     { name: "Basketball Pro",       slug: "bball-pro",        price: 50,  category: "Basketball" },
-  "basketball-master-pack":  { name: "Basketball Master",    slug: "bball-master",     price: 100, category: "Basketball" },
-  "hockey-starter-pack":     { name: "Hockey Starter",       slug: "hockey-starter",   price: 25,  category: "Hockey"     },
-  "hockey-pro-pack":         { name: "Hockey Pro",           slug: "hockey-pro",       price: 50,  category: "Hockey"     },
-  "hockey-master-pack":      { name: "Hockey Master",        slug: "hockey-master",    price: 100, category: "Hockey"     },
-  "football-starter-pack":   { name: "Football Starter",     slug: "football-starter", price: 25,  category: "Football"   },
-  "football-pro-pack":       { name: "Football Pro",         slug: "football-pro",     price: 50,  category: "Football"   },
-  "football-master-pack":    { name: "Football Master",      slug: "football-master",  price: 100, category: "Football"   },
-  "soccer-starter-pack":     { name: "Soccer Starter",       slug: "soccer-starter",   price: 25,  category: "Soccer"     },
-  "soccer-pro-pack":         { name: "Soccer Pro",           slug: "soccer-pro",       price: 50,  category: "Soccer"     },
-  "sports-legend-pack":      { name: "Sports Legend",        slug: "sports-legend",    price: 100, category: "Sports"     },
-  "magic-booster-pack":      { name: "Magic: The Gathering", slug: "magic-gathering",  price: 10,  category: "Magic"      },
-  "cgc-comics-pack":         { name: "CGC Comics",           slug: "cgc-comics",       price: 200, category: "Comics"     },
-  "premier-watch-box":       { name: "Premier Watch Box",    slug: "watch-box",        price: 500, category: "Watch"      },
+  // Pokémon
+  "pkmn-basic-pack":         { name: "Pokémon Basic",        slug: "pokemon-basic",    price: 10,   category: "Pokémon" },
+  "pkmn-starter-pack":       { name: "Pokémon Starter",      slug: "pokemon-starter",  price: 25,   category: "Pokémon" },
+  "pkmn-pro-pack":           { name: "Pokémon Pro",          slug: "pokemon-pro",      price: 50,   category: "Pokémon" },
+  "pkmn-master-pack":        { name: "Pokémon Master",       slug: "pokemon-master",   price: 100,  category: "Pokémon" },
+  "pkmn-platinum-pack":      { name: "Pokémon Platinum",     slug: "pokemon-platinum", price: 500,  category: "Pokémon" },
+  "pkmn-diamond-pack":       { name: "Pokémon Diamond",      slug: "pokemon-diamond",  price: 1000, category: "Pokémon" },
+  "pkmn-legend-pack":        { name: "Pokémon Legend",       slug: "pokemon-legend",   price: 2500, category: "Pokémon" },
+  "pkmn-sakura":             { name: "Pokémon Sakura",       slug: "pokemon-sakura",   price: 99,   category: "Pokémon" },
+  "sealed-pokemon-booster":  { name: "Sealed Pokémon Booster",slug: "sealed-pokemon",  price: 10,   category: "Pokémon" },
+
+  // Baseball
+  "baseball-starter-pack":   { name: "Baseball Starter",     slug: "baseball-starter", price: 25,   category: "Baseball" },
+  "baseball-pro-pack":       { name: "Baseball Pro",         slug: "baseball-pro",     price: 50,   category: "Baseball" },
+  "baseball-master-pack":    { name: "Baseball Master",      slug: "baseball-master",  price: 100,  category: "Baseball" },
+  "baseball-ultra-pack":     { name: "Baseball Ultra",       slug: "baseball-ultra",   price: 250,  category: "Baseball" },
+  "baseball-platinum-pack":  { name: "Baseball Platinum",    slug: "baseball-platinum",price: 500,  category: "Baseball" },
+  "baseball-diamond-pack":   { name: "Baseball Diamond",     slug: "baseball-diamond", price: 1000, category: "Baseball" },
+  "baseball-legend-pack":    { name: "Baseball Legend",      slug: "baseball-legend",  price: 2500, category: "Baseball" },
+  "psa-10-opening-day-pack": { name: "PSA 10 Opening Day",   slug: "psa-10-opening",   price: 199,  category: "Baseball" },
+
+  // Basketball
+  "basketball-starter-pack": { name: "Basketball Starter",   slug: "bball-starter",    price: 25,   category: "Basketball" },
+  "basketball-pro-pack":     { name: "Basketball Pro",       slug: "bball-pro",        price: 50,   category: "Basketball" },
+  "basketball-master-pack":  { name: "Basketball Master",    slug: "bball-master",     price: 100,  category: "Basketball" },
+  "basketball-platinum-pack":{ name: "Basketball Platinum",  slug: "bball-platinum",   price: 500,  category: "Basketball" },
+  "basketball-diamond-pack": { name: "Basketball Diamond",   slug: "bball-diamond",    price: 1000, category: "Basketball" },
+  "basketball-legend-pack":  { name: "Basketball Legend",    slug: "bball-legend",     price: 2500, category: "Basketball" },
+
+  // Football
+  "football-starter-pack":   { name: "Football Starter",     slug: "football-starter", price: 25,   category: "Football" },
+  "football-pro-pack":       { name: "Football Pro",         slug: "football-pro",     price: 50,   category: "Football" },
+  "football-master-pack":    { name: "Football Master",      slug: "football-master",  price: 100,  category: "Football" },
+  "football-platinum-pack":  { name: "Football Platinum",    slug: "football-platinum",price: 500,  category: "Football" },
+  "football-diamond-pack":   { name: "Football Diamond",     slug: "football-diamond", price: 1000, category: "Football" },
+  "football-legend-pack":    { name: "Football Legend",      slug: "football-legend",  price: 2500, category: "Football" },
+
+  // Soccer
+  "soccer-starter-pack":     { name: "Soccer Starter",       slug: "soccer-starter",   price: 25,   category: "Soccer" },
+  "soccer-pro-pack":         { name: "Soccer Pro",           slug: "soccer-pro",       price: 50,   category: "Soccer" },
+  "soccer-master-pack":      { name: "Soccer Master",        slug: "soccer-master",    price: 100,  category: "Soccer" },
+  "soccer-platinum-pack":    { name: "Soccer Platinum",      slug: "soccer-platinum",  price: 500,  category: "Soccer" },
+
+  // Hockey
+  "hockey-starter-pack":     { name: "Hockey Starter",       slug: "hockey-starter",   price: 25,   category: "Hockey" },
+  "hockey-pro-pack":         { name: "Hockey Pro",           slug: "hockey-pro",       price: 50,   category: "Hockey" },
+  "hockey-master-pack":      { name: "Hockey Master",        slug: "hockey-master",    price: 100,  category: "Hockey" },
+
+  // One Piece
+  "onepiece-starter-pack":   { name: "One Piece Starter",    slug: "onepiece-starter", price: 25,   category: "One Piece" },
+  "onepiece-pro-pack":       { name: "One Piece Pro",        slug: "onepiece-pro",     price: 50,   category: "One Piece" },
+  "onepiece-master-pack":    { name: "One Piece Master",     slug: "onepiece-master",  price: 100,  category: "One Piece" },
+
+  // Wildcard
+  "wildcard-starter-pack":   { name: "Wildcard Starter",     slug: "wildcard-starter", price: 25,   category: "Wildcard" },
+  "wildcard-pro-pack":       { name: "Wildcard Pro",         slug: "wildcard-pro",     price: 50,   category: "Wildcard" },
+  "wildcard-master-pack":    { name: "Wildcard Master",      slug: "wildcard-master",  price: 100,  category: "Wildcard" },
+
+  // Sports General
+  "sports-starter-pack":     { name: "Sports Starter",       slug: "sports-starter",   price: 25,   category: "Sports" },
+  "sports-pro-pack":         { name: "Sports Pro",           slug: "sports-pro",       price: 50,   category: "Sports" },
+  "sports-master-pack":      { name: "Sports Master",        slug: "sports-master",    price: 100,  category: "Sports" },
+  "sports-platinum-pack":    { name: "Sports Platinum",      slug: "sports-platinum",  price: 500,  category: "Sports" },
+  "sports-diamond-pack":     { name: "Sports Diamond",       slug: "sports-diamond",   price: 1000, category: "Sports" },
+  "sports-legend-pack":      { name: "Sports Legend",        slug: "sports-legend",    price: 2500, category: "Sports" },
+
+  // TCG & Comics
+  "comic-pro-pack":          { name: "Comic Pro",            slug: "comic-pro",        price: 50,   category: "TCG / Comics" },
+  "modern-age-pack":         { name: "Modern Age",           slug: "modern-age",       price: 100,  category: "TCG / Comics" },
+  "bronze-age-pack":         { name: "Bronze Age",           slug: "bronze-age",       price: 200,  category: "TCG / Comics" },
+  "silver-age-pack":         { name: "Silver Age",           slug: "silver-age",       price: 500,  category: "TCG / Comics" },
+  "comic-diamond-pack":      { name: "Comic Diamond",        slug: "comic-diamond",    price: 1000, category: "TCG / Comics" },
+  "cgc-comics-pack":         { name: "CGC Comics",           slug: "cgc-comics",       price: 200,  category: "TCG / Comics" },
+  "sealed-magic-the-gathering-booster": { name: "Magic: The Gathering", slug: "magic-booster", price: 10, category: "TCG / Comics" },
+  "magic-booster-pack":      { name: "Magic: The Gathering", slug: "magic-booster",    price: 10,   category: "TCG / Comics" },
 };
 
 const EMAP: Record<string, string> = {
-  "Pokémon Basic Pack": "pkmn-basic-pack", "Pokémon Basic": "pkmn-basic-pack",
-  "Pokémon Starter Pack": "pkmn-starter-pack", "Pokémon Starter": "pkmn-starter-pack",
-  "Pokémon Pro Pack": "pkmn-pro-pack", "Pokémon Pro": "pkmn-pro-pack",
-  "Pokémon Master Pack": "pkmn-master-pack", "Pokémon Master": "pkmn-master-pack",
-  "Pokémon Diamond Pack": "pkmn-diamond-pack", "Pokémon Diamond": "pkmn-diamond-pack",
-  "Baseball Starter Pack": "baseball-starter-pack", "Baseball Starter": "baseball-starter-pack",
-  "Baseball Pro Pack": "baseball-pro-pack", "Baseball Pro": "baseball-pro-pack",
-  "Baseball Master Pack": "baseball-master-pack", "Baseball Master": "baseball-master-pack",
-  "Basketball Starter Pack": "basketball-starter-pack", "Basketball Starter": "basketball-starter-pack",
-  "Basketball Pro Pack": "basketball-pro-pack", "Basketball Pro": "basketball-pro-pack",
-  "Basketball Master Pack": "basketball-master-pack", "Basketball Master": "basketball-master-pack",
-  "Hockey Starter Pack": "hockey-starter-pack", "Hockey Starter": "hockey-starter-pack",
-  "Hockey Pro Pack": "hockey-pro-pack", "Hockey Pro": "hockey-pro-pack",
-  "Hockey Master Pack": "hockey-master-pack", "Hockey Master": "hockey-master-pack",
-  "Football Starter Pack": "football-starter-pack", "Football Starter": "football-starter-pack",
-  "Football Pro Pack": "football-pro-pack", "Football Pro": "football-pro-pack",
-  "Football Master Pack": "football-master-pack", "Football Master": "football-master-pack",
-  "Soccer Starter Pack": "soccer-starter-pack", "Soccer Starter": "soccer-starter-pack",
-  "Soccer Pro Pack": "soccer-pro-pack", "Soccer Pro": "soccer-pro-pack",
-  "Sports Legend Pack": "sports-legend-pack", "Sports Legend": "sports-legend-pack",
-  "Sealed Magic: The Gathering Booster": "magic-booster-pack", "Magic: The Gathering": "magic-booster-pack",
+  "Pokémon Basic": "pkmn-basic-pack",
+  "Pokémon Starter": "pkmn-starter-pack",
+  "Pokémon Pro": "pkmn-pro-pack",
+  "Pokémon Master": "pkmn-master-pack",
+  "Pokémon Platinum": "pkmn-platinum-pack",
+  "Pokémon Diamond": "pkmn-diamond-pack",
+  "Pokémon Legend": "pkmn-legend-pack",
+  "Pokémon Sakura": "pkmn-sakura",
+  "Sealed Pokémon Booster": "sealed-pokemon-booster",
+  
+  "Baseball Starter": "baseball-starter-pack",
+  "Baseball Pro": "baseball-pro-pack",
+  "Baseball Master": "baseball-master-pack",
+  "Baseball Ultra": "baseball-ultra-pack",
+  "Baseball Platinum": "baseball-platinum-pack",
+  "Baseball Diamond": "baseball-diamond-pack",
+  "Baseball Legend": "baseball-legend-pack",
+  "PSA 10 Opening Day": "psa-10-opening-day-pack",
+  
+  "Basketball Starter": "basketball-starter-pack",
+  "Basketball Pro": "basketball-pro-pack",
+  "Basketball Master": "basketball-master-pack",
+  "Basketball Platinum": "basketball-platinum-pack",
+  "Basketball Diamond": "basketball-diamond-pack",
+  "Basketball Legend": "basketball-legend-pack",
+  
+  "Football Starter": "football-starter-pack",
+  "Football Pro": "football-pro-pack",
+  "Football Master": "football-master-pack",
+  "Football Platinum": "football-platinum-pack",
+  "Football Diamond": "football-diamond-pack",
+  "Football Legend": "football-legend-pack",
+  
+  "Soccer Starter": "soccer-starter-pack",
+  "Soccer Pro": "soccer-pro-pack",
+  "Soccer Master": "soccer-master-pack",
+  "Soccer Platinum": "soccer-platinum-pack",
+  
+  "Hockey Starter": "hockey-starter-pack",
+  "Hockey Pro": "hockey-pro-pack",
+  "Hockey Master": "hockey-master-pack",
+  
+  "One Piece Starter": "onepiece-starter-pack",
+  "One Piece Pro": "onepiece-pro-pack",
+  "One Piece Master": "onepiece-master-pack",
+  
+  "Wildcard Starter": "wildcard-starter-pack",
+  "Wildcard Pro": "wildcard-pro-pack",
+  "Wildcard Master": "wildcard-master-pack",
+  
+  "Sports Starter": "sports-starter-pack",
+  "Sports Pro": "sports-pro-pack",
+  "Sports Master": "sports-master-pack",
+  "Sports Platinum": "sports-platinum-pack",
+  "Sports Diamond": "sports-diamond-pack",
+  "Sports Legend": "sports-legend-pack",
+  
+  "Comic Pro": "comic-pro-pack",
+  "Modern Age": "modern-age-pack",
+  "Bronze Age": "bronze-age-pack",
+  "Silver Age": "silver-age-pack",
+  "Comic Diamond": "comic-diamond-pack",
   "CGC Comics": "cgc-comics-pack",
-  "Premier Watch Box": "premier-watch-box",
+  "Sealed Magic: The Gathering Booster": "sealed-magic-the-gathering-booster",
+  "Magic: The Gathering": "magic-booster-pack",
 };
 
 function getPackId(asset: any): string | null {
   const ev = asset.attributes?.find((x: any) => x.name === "Event")?.value ?? "";
   if (EMAP[ev]) return EMAP[ev];
-  const lo = ev.toLowerCase();
+  
+  // Clean string matching for fallback
+  const lo = ev.toLowerCase().replace(" pack", "");
   for (const [k, v] of Object.entries(EMAP)) {
-    if (lo.includes(k.toLowerCase())) return v;
+    if (lo.includes(k.toLowerCase().replace(" pack", ""))) return v;
   }
   return null;
 }
