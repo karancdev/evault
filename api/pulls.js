@@ -6,11 +6,38 @@ const SB='https://mhsbszeeepiqfypyejys.supabase.co';
 const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
 const BB=0.9*0.94; 
 
+// 🟢 1. EXACT PRICE MAPPING (Bulletproof)
+const EXACT_PRICES = {
+  'pkmn-legend-pack': 2500,
+  'pkmn-diamond-pack': 1000,
+  'pkmn-platinum-pack': 500,
+  'pkmn-master-pack': 100,
+  'pkmn-pro-pack': 50,
+  'pkmn-starter-pack': 10,
+  'sports-diamond-pack': 1000,
+  'sports-platinum-pack': 500,
+  'sports-master-pack': 100,
+  'sports-pro-pack': 50,
+  'sports-starter-pack': 25,
+  'psa-10-opening-day-pack': 100,
+  'sealed-pokemon-booster': 50,
+  'comic-diamond-pack': 1000,
+  'silver-age-pack': 500,
+  'bronze-age-pack': 200,
+  'modern-age-pack': 100,
+  'comic-pro-pack': 50,
+  'sealed-magic-the-gathering-booster': 50
+};
+
 // 🛑 CRITICAL FIX: Safe, bulletproof pricing extraction
 function getPrice(vm, id) {
-  let price = null;
+  const slug = (id || '').toLowerCase();
 
-  // 1. Safely dig through all possible places Courtyard might hide the price using optional chaining (?.)
+  // 1. Check exact known active packs first (Zero chance of error)
+  if (EXACT_PRICES[slug]) return EXACT_PRICES[slug];
+
+  // 2. Dynamic extraction for NEW packs Courtyard might add later
+  let price = null;
   if (vm?.price) price = vm.price;
   else if (vm?.packPrice) price = vm.packPrice;
   else if (vm?.cost) price = vm.cost;
@@ -20,37 +47,48 @@ function getPrice(vm, id) {
   else if (vm?.settings?.price) price = vm.settings.price;
   else if (vm?.mint_parameters?.price) price = vm.mint_parameters.price;
 
-  // 2. If we found a price, ensure it's a number and formatted correctly
   if (price !== null) {
     const numPrice = Number(price);
     if (!isNaN(numPrice)) {
-      // If Courtyard passes cents (e.g. 9900 instead of 99), convert it
-      if (numPrice > 1000) return numPrice / 100;
+      if (numPrice > 1000) return numPrice / 100; // Fixes 9900 cents issue
       return numPrice;
     }
   }
 
-  // 3. Fallback matching (If the API completely hides the price)
-  const slug = (id || '').toLowerCase();
-  if(slug.includes('sakura')) return 99;   // Explicit fix for Sakura
+  // 3. Much safer partial string matching
+  if(slug.includes('sakura')) return 99;
   if(slug.includes('legend')) return 2500;
   if(slug.includes('diamond')) return 1000;
-  if(slug.includes('platinum')) return 200;
-  if(slug.includes('master')) return 100;
+  if(slug.includes('silver')) return 500;
+  if(slug.includes('platinum')) return 500; // Fixed: Most platinum are $500
+  if(slug.includes('bronze')) return 200;
+  if(slug.includes('master') || slug.includes('modern') || slug.includes('psa')) return 100;
   if(slug.includes('ultra')) return 75;
-  if(slug.includes('pro')) return 50;
+  if(slug.includes('pro') || slug.includes('booster')) return 50;
   if(slug.includes('starter')) return 25;
   if(slug.includes('basic')) return 10;
-  if(slug.includes('silver')) return 100;
-  if(slug.includes('bronze')) return 50;
-  if(slug.includes('modern')) return 50;
-  if(slug.includes('lucky')) return 50;
-  if(slug.includes('psa')) return 100;
-  if(slug.includes('comic-pro')) return 100;
-  return 50; // default fallback
+  
+  return 50; // Ultimate fallback
 }
 
-function catFromSlug(id){if(id.startsWith('pkmn'))return'pkmn';if(id.startsWith('basketball'))return'basketball';if(id.startsWith('baseball'))return'baseball';if(id.startsWith('football'))return'football';if(id.startsWith('soccer'))return'soccer';if(id.startsWith('sports'))return'sports';if(id.startsWith('onepiece'))return'onepiece';if(id.startsWith('wildcard'))return'wildcard';if(id.startsWith('hockey'))return'hockey';if(id.includes('mtg')||id.includes('magic')||id.includes('modern')||id.includes('comic')||id.includes('bronze')||id.includes('silver')||id.includes('age'))return'tcg';if(id.includes('watch'))return'watches';if(id.includes('lucky'))return'lucky';if(id.includes('psa'))return'sports';return'sports';}
+// 🟢 2. CATEGORY BLEED FIX
+function catFromSlug(id){
+  const s = (id || '').toLowerCase();
+  if(s.includes('pkmn') || s.includes('pokemon')) return 'pkmn';
+  if(s.includes('basketball')) return 'basketball';
+  if(s.includes('baseball')) return 'baseball';
+  if(s.includes('football')) return 'football';
+  if(s.includes('soccer')) return 'soccer';
+  if(s.includes('hockey')) return 'hockey';
+  if(s.includes('onepiece') || s.includes('one-piece')) return 'onepiece';
+  if(s.includes('wildcard') || s.includes('wild-card')) return 'wildcard';
+  if(s.includes('mtg') || s.includes('magic') || s.includes('comic') || s.includes('age-pack')) return 'tcg';
+  if(s.includes('watch')) return 'watches';
+  if(s.includes('lucky')) return 'lucky';
+  if(s.includes('sports') || s.includes('psa')) return 'sports';
+  return 'sports';
+}
+
 const CAT_TITLE={pkmn:'Pokémon',basketball:'Basketball',baseball:'Baseball',football:'Football',soccer:'Soccer',sports:'Sports',onepiece:'One Piece',wildcard:'Wildcard',hockey:'Hockey',tcg:'TCG / Comics',watches:'Watches',lucky:'Lucky'};
 const CAT_COLOR={pkmn:'#FFD700',basketball:'#FF6B35',baseball:'#4ECDC4',football:'#45B7D1',soccer:'#96CEB4',sports:'#FECA57',onepiece:'#FF6B6B',wildcard:'#A29BFE',hockey:'#74B9FF',tcg:'#6C5CE7',watches:'#DDA0DD',lucky:'#00CEC9'};
 
