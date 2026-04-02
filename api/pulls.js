@@ -6,77 +6,103 @@ const SB='https://mhsbszeeepiqfypyejys.supabase.co';
 const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
 const BB=0.9*0.94; 
 
-// 🟢 1. EXACT PRICE MAPPING (Bulletproof)
+// 🟢 1. EXACT PRICE MAPPING (Built from your screenshots)
 const EXACT_PRICES = {
-  'pkmn-legend-pack': 2500,
-  'pkmn-diamond-pack': 1000,
-  'pkmn-platinum-pack': 500,
-  'pkmn-master-pack': 100,
+  // Pokemon
+  'pkmn-basic-pack': 10,
+  'pkmn-starter-pack': 25,
   'pkmn-pro-pack': 50,
-  'pkmn-starter-pack': 10,
-  'sports-diamond-pack': 1000,
-  'sports-platinum-pack': 500,
-  'sports-master-pack': 100,
-  'sports-pro-pack': 50,
+  'pkmn-master-pack': 100,
+  'pkmn-platinum-pack': 500,
+  'pkmn-diamond-pack': 1000,
+  'pkmn-legend-pack': 2500,
+  'pkmn-sakura': 99,
+  'sealed-pokemon-booster': 10,
+  
+  // Baseball
+  'baseball-starter-pack': 25,
+  'baseball-pro-pack': 50,
+  'baseball-master-pack': 100,
+  'baseball-ultra-pack': 250,
+  'baseball-platinum-pack': 500,
+  'baseball-diamond-pack': 1000,
+  'baseball-legend-pack': 2500,
+  'psa-10-opening-day-pack': 199,
+
+  // Basketball & Football
+  'basketball-starter-pack': 25, 'football-starter-pack': 25,
+  'basketball-pro-pack': 50, 'football-pro-pack': 50,
+  'basketball-master-pack': 100, 'football-master-pack': 100,
+  'basketball-platinum-pack': 500, 'football-platinum-pack': 500,
+  'basketball-diamond-pack': 1000, 'football-diamond-pack': 1000,
+  'basketball-legend-pack': 2500, 'football-legend-pack': 2500,
+
+  // Soccer, Hockey, One Piece, Wildcard
+  'soccer-starter-pack': 25, 'hockey-starter-pack': 25, 'onepiece-starter-pack': 25, 'wildcard-starter-pack': 25,
+  'soccer-pro-pack': 50, 'hockey-pro-pack': 50, 'onepiece-pro-pack': 50, 'wildcard-pro-pack': 50,
+  'soccer-master-pack': 100, 'hockey-master-pack': 100, 'onepiece-master-pack': 100, 'wildcard-master-pack': 100,
+  'soccer-platinum-pack': 500, 
+
+  // Sports General
   'sports-starter-pack': 25,
-  'psa-10-opening-day-pack': 100,
-  'sealed-pokemon-booster': 50,
-  'comic-diamond-pack': 1000,
-  'silver-age-pack': 500,
-  'bronze-age-pack': 200,
-  'modern-age-pack': 100,
+  'sports-pro-pack': 50,
+  'sports-master-pack': 100,
+  'sports-platinum-pack': 500,
+  'sports-diamond-pack': 1000,
+  'sports-legend-pack': 2500,
+
+  // Comics
   'comic-pro-pack': 50,
-  'sealed-magic-the-gathering-booster': 50
+  'modern-age-pack': 100,
+  'bronze-age-pack': 200,
+  'silver-age-pack': 500,
+  'comic-diamond-pack': 1000,
 };
 
-// 🛑 CRITICAL FIX: Safe, bulletproof pricing extraction
+// 🛑 2. THE PRICE ENGINE
 function getPrice(vm, id) {
   const slug = (id || '').toLowerCase();
 
-  // 1. Check exact known active packs first (Zero chance of error)
+  // Step 1: Use Exact Map First
   if (EXACT_PRICES[slug]) return EXACT_PRICES[slug];
 
-  // 2. Dynamic extraction for NEW packs Courtyard might add later
+  // Step 2: Dynamic Extraction (If Courtyard passes it explicitly)
   let price = null;
   if (vm?.price) price = vm.price;
   else if (vm?.packPrice) price = vm.packPrice;
-  else if (vm?.cost) price = vm.cost;
   else if (vm?.mintPrice) price = vm.mintPrice;
-  else if (vm?.config?.price) price = vm.config.price;
-  else if (vm?.config?.cost) price = vm.config.cost;
-  else if (vm?.settings?.price) price = vm.settings.price;
-  else if (vm?.mint_parameters?.price) price = vm.mint_parameters.price;
 
-  if (price !== null) {
+  if (price !== null && price !== undefined) {
     const numPrice = Number(price);
-    if (!isNaN(numPrice)) {
-      if (numPrice > 1000) return numPrice / 100; // Fixes 9900 cents issue
+    if (!isNaN(numPrice) && numPrice > 0) {
+      if (numPrice > 10000) return numPrice / 100; // Handles cent conversion
       return numPrice;
     }
   }
 
-  // 3. Much safer partial string matching
-  if(slug.includes('sakura')) return 99;
-  if(slug.includes('legend')) return 2500;
-  if(slug.includes('diamond')) return 1000;
-  if(slug.includes('silver')) return 500;
-  if(slug.includes('platinum')) return 500; // Fixed: Most platinum are $500
-  if(slug.includes('bronze')) return 200;
-  if(slug.includes('master') || slug.includes('modern') || slug.includes('psa')) return 100;
-  if(slug.includes('ultra')) return 75;
-  if(slug.includes('pro') || slug.includes('booster')) return 50;
-  if(slug.includes('starter')) return 25;
-  if(slug.includes('basic')) return 10;
+  // Step 3: Tier Keyword Cascade (For new packs like MTG)
+  if (slug.includes('legend')) return 2500;
+  if (slug.includes('diamond')) return 1000;
+  if (slug.includes('platinum') || slug.includes('silver')) return 500;
+  if (slug.includes('ultra')) return 250;
+  if (slug.includes('bronze')) return 200;
+  if (slug.includes('opening-day')) return 199;
+  if (slug.includes('master') || slug.includes('modern')) return 100;
+  if (slug.includes('sakura')) return 99;
+  if (slug.includes('pro')) return 50;
+  if (slug.includes('starter')) return 25;
+  if (slug.includes('basic') || slug.includes('booster')) return 10;
   
   return 50; // Ultimate fallback
 }
 
-// 🟢 2. CATEGORY BLEED FIX
+// 🟢 3. PERFECT CATEGORY FILTERING
 function catFromSlug(id){
   const s = (id || '').toLowerCase();
+  // Must catch pokemon before sports
   if(s.includes('pkmn') || s.includes('pokemon')) return 'pkmn';
   if(s.includes('basketball')) return 'basketball';
-  if(s.includes('baseball')) return 'baseball';
+  if(s.includes('baseball') || s.includes('psa-10')) return 'baseball';
   if(s.includes('football')) return 'football';
   if(s.includes('soccer')) return 'soccer';
   if(s.includes('hockey')) return 'hockey';
@@ -85,7 +111,9 @@ function catFromSlug(id){
   if(s.includes('mtg') || s.includes('magic') || s.includes('comic') || s.includes('age-pack')) return 'tcg';
   if(s.includes('watch')) return 'watches';
   if(s.includes('lucky')) return 'lucky';
-  if(s.includes('sports') || s.includes('psa')) return 'sports';
+  
+  // Catch general sports last
+  if(s.includes('sports')) return 'sports';
   return 'sports';
 }
 
