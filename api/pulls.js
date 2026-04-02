@@ -6,9 +6,8 @@ const SB='https://mhsbszeeepiqfypyejys.supabase.co';
 const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
 const BB=0.9*0.94; 
 
-// 🟢 1. EXACT PRICE MAPPING (Built from your screenshots)
+// 🟢 1. EXACT PRICE MAPPING
 const EXACT_PRICES = {
-  // Pokemon
   'pkmn-basic-pack': 10,
   'pkmn-starter-pack': 25,
   'pkmn-pro-pack': 50,
@@ -19,7 +18,6 @@ const EXACT_PRICES = {
   'pkmn-sakura': 99,
   'sealed-pokemon-booster': 10,
   
-  // Baseball
   'baseball-starter-pack': 25,
   'baseball-pro-pack': 50,
   'baseball-master-pack': 100,
@@ -29,7 +27,6 @@ const EXACT_PRICES = {
   'baseball-legend-pack': 2500,
   'psa-10-opening-day-pack': 199,
 
-  // Basketball & Football
   'basketball-starter-pack': 25, 'football-starter-pack': 25,
   'basketball-pro-pack': 50, 'football-pro-pack': 50,
   'basketball-master-pack': 100, 'football-master-pack': 100,
@@ -37,13 +34,11 @@ const EXACT_PRICES = {
   'basketball-diamond-pack': 1000, 'football-diamond-pack': 1000,
   'basketball-legend-pack': 2500, 'football-legend-pack': 2500,
 
-  // Soccer, Hockey, One Piece, Wildcard
   'soccer-starter-pack': 25, 'hockey-starter-pack': 25, 'onepiece-starter-pack': 25, 'wildcard-starter-pack': 25,
   'soccer-pro-pack': 50, 'hockey-pro-pack': 50, 'onepiece-pro-pack': 50, 'wildcard-pro-pack': 50,
   'soccer-master-pack': 100, 'hockey-master-pack': 100, 'onepiece-master-pack': 100, 'wildcard-master-pack': 100,
   'soccer-platinum-pack': 500, 
 
-  // Sports General
   'sports-starter-pack': 25,
   'sports-pro-pack': 50,
   'sports-master-pack': 100,
@@ -51,7 +46,6 @@ const EXACT_PRICES = {
   'sports-diamond-pack': 1000,
   'sports-legend-pack': 2500,
 
-  // Comics
   'comic-pro-pack': 50,
   'modern-age-pack': 100,
   'bronze-age-pack': 200,
@@ -62,11 +56,8 @@ const EXACT_PRICES = {
 // 🛑 2. THE PRICE ENGINE
 function getPrice(vm, id) {
   const slug = (id || '').toLowerCase();
-
-  // Step 1: Use Exact Map First
   if (EXACT_PRICES[slug]) return EXACT_PRICES[slug];
 
-  // Step 2: Dynamic Extraction (If Courtyard passes it explicitly)
   let price = null;
   if (vm?.price) price = vm.price;
   else if (vm?.packPrice) price = vm.packPrice;
@@ -75,12 +66,11 @@ function getPrice(vm, id) {
   if (price !== null && price !== undefined) {
     const numPrice = Number(price);
     if (!isNaN(numPrice) && numPrice > 0) {
-      if (numPrice > 10000) return numPrice / 100; // Handles cent conversion
+      if (numPrice > 10000) return numPrice / 100;
       return numPrice;
     }
   }
 
-  // Step 3: Tier Keyword Cascade (For new packs like MTG)
   if (slug.includes('legend')) return 2500;
   if (slug.includes('diamond')) return 1000;
   if (slug.includes('platinum') || slug.includes('silver')) return 500;
@@ -93,13 +83,12 @@ function getPrice(vm, id) {
   if (slug.includes('starter')) return 25;
   if (slug.includes('basic') || slug.includes('booster')) return 10;
   
-  return 50; // Ultimate fallback
+  return 50;
 }
 
 // 🟢 3. PERFECT CATEGORY FILTERING
 function catFromSlug(id){
   const s = (id || '').toLowerCase();
-  // Must catch pokemon before sports
   if(s.includes('pkmn') || s.includes('pokemon')) return 'pkmn';
   if(s.includes('basketball')) return 'basketball';
   if(s.includes('baseball') || s.includes('psa-10')) return 'baseball';
@@ -111,8 +100,6 @@ function catFromSlug(id){
   if(s.includes('mtg') || s.includes('magic') || s.includes('comic') || s.includes('age-pack')) return 'tcg';
   if(s.includes('watch')) return 'watches';
   if(s.includes('lucky')) return 'lucky';
-  
-  // Catch general sports last
   if(s.includes('sports')) return 'sports';
   return 'sports';
 }
@@ -205,12 +192,14 @@ export default async function handler(req, res) {
       const pullCount  = pulls?.count ?? 0;
       const pullMedian = pulls?.median ?? 0;
 
-      const evRatio = calibratedEV(oddsEvDollars, pullMedian, pullCount, packPrice);
-      if(!evRatio) continue; 
+      // 🛑 THIS IS THE FIX: Fallback to 0 instead of deleting the pack!
+      const evRatio = calibratedEV(oddsEvDollars, pullMedian, pullCount, packPrice) || 0;
 
       const buybackEv = evRatio * BB;
       const winRate   = odds ? parseFloat(odds.win_rate_percent) : (pullCount > 0 ? pullsByPack[id].filter(f=>f>packPrice).length/pullCount : 0.3);
       const confidence = pullCount >= 50 ? 'HIGH' : pullCount >= 15 ? 'MEDIUM' : 'LOW';
+      
+      // buildSignal naturally handles EV=0 if pullCount < 5
       const signal = buildSignal(evRatio, buybackEv, pullCount, confidence);
       const cat = catFromSlug(id);
 
