@@ -66,7 +66,6 @@ function getPrice(vm, id) {
   return 50;
 }
 
-// 🟢 SPLITTING TCG INTO COMICS & MTG
 function catFromSlug(id){
   const s = (id || '').toLowerCase();
   if(s.includes('pkmn') || s.includes('pokemon')) return 'pkmn';
@@ -77,7 +76,6 @@ function catFromSlug(id){
   if(s.includes('hockey')) return 'hockey';
   if(s.includes('onepiece') || s.includes('one-piece')) return 'onepiece';
   if(s.includes('wildcard') || s.includes('wild-card')) return 'wildcard';
-  // Split happens here:
   if(s.includes('mtg') || s.includes('magic')) return 'mtg';
   if(s.includes('comic') || s.includes('age-pack')) return 'comics';
   
@@ -173,32 +171,27 @@ export default async function handler(req, res) {
 
     const packs = [];
     
-    // 🕵️ BRUTAL MTG DE-DUPLICATOR
+    // 🕵️ FIXED MTG SEPARATOR
     let mtgCounter = 0;
-    const MTG_TIERS = [10, 25, 50]; 
+    const MTG_TIERS = [10, 25, 100]; 
 
     for(const vm of vms) {
-      let id = vm.id;
+      const id = vm.id;
       if(!id) continue;
       
       let packPrice = getPrice(vm, id);
       let packName = vm.title ?? vm.name ?? id;
 
-      // Force split MTG based on string match
-      const isMtgDupe = id.toLowerCase().includes('mtg-sealed-booster') || packName.toLowerCase().includes('sealed magic: the gathering booster');
-      if (isMtgDupe) {
-        packPrice = MTG_TIERS[mtgCounter] || 50; 
-        id = `mtg-booster-tier-${packPrice}`; // Brute force unique ID
-        
-        if (packPrice > 10) {
-           packName = `Sealed Magic: The Gathering Booster ($${packPrice})`;
-        }
+      // Cleanly separate MTG packs by price without destroying their tracking ID
+      const isMtg = id.toLowerCase().includes('mtg-sealed-booster') || packName.toLowerCase().includes('sealed magic');
+      if (isMtg) {
+        packPrice = MTG_TIERS[mtgCounter] || packPrice; 
+        packName = `Sealed Magic Booster ($${packPrice})`;
         mtgCounter++;
       }
       
-      const oddsTargetId = isMtgDupe ? 'mtg-sealed-booster-3' : id;
-      const odds  = oddsMap[oddsTargetId] || oddsMap[id]; 
-      const pulls = pullStats[oddsTargetId] || pullStats[id]; 
+      const odds  = oddsMap[id]; 
+      const pulls = pullStats[id]; 
       const oddsEvDollars = odds ? parseFloat(odds.expected_value) : 0;
       const pullCount  = pulls?.count ?? 0;
       const pullMedian = pulls?.median ?? 0;
@@ -206,17 +199,17 @@ export default async function handler(req, res) {
       const evRatio = calibratedEV(oddsEvDollars, pullMedian, pullCount, packPrice) || 0;
 
       const buybackEv = evRatio * BB;
-      const winRate   = odds ? parseFloat(odds.win_rate_percent) : (pullCount > 0 ? (pullsByPack[oddsTargetId] || []).filter(f=>f>packPrice).length/pullCount : 0.3);
+      const winRate   = odds ? parseFloat(odds.win_rate_percent) : (pullCount > 0 ? (pullsByPack[id] || []).filter(f=>f>packPrice).length/pullCount : 0.3);
       const confidence = pullCount >= 50 ? 'HIGH' : pullCount >= 15 ? 'MEDIUM' : 'LOW';
       
       const signal = buildSignal(evRatio, buybackEv, pullCount, confidence);
-      const cat = catFromSlug(id); // Will correctly map to 'mtg' now
+      const cat = catFromSlug(id);
 
       packs.push({
         id, name: packName, category: cat, categoryTitle: CAT_TITLE[cat] ?? cat,
         categoryColor: CAT_COLOR[cat] ?? '#888', price: packPrice, evRatio, buybackEv,
         calEv: evRatio * packPrice, winRate, pullCount, confidence, hasData: true, signal,
-        recentHistory: historyByPack[oddsTargetId] || [] 
+        recentHistory: historyByPack[id] || [] 
       });
     }
 
