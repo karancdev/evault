@@ -42,8 +42,15 @@ export default async function handler(req, res) {
           });
         }
 
+        // --- THE FIX: SLUG TRANSLATOR ---
+        // Convert Courtyard's "pokemon" into PackPulse's "pkmn" format
+        let finalSlug = vm.id;
+        if (finalSlug && finalSlug.includes('pokemon')) {
+            finalSlug = finalSlug.replace('pokemon', 'pkmn');
+        }
+
         toInsert.push({
-          pack_slug: vm.id,
+          pack_slug: finalSlug,
           win_rate_percent: winRate,
           bucket_high_percent: highBucket,
           expected_value: calculatedEv,
