@@ -4,7 +4,6 @@ import { ClerkProvider, useUser, useClerk, SignInButton, UserButton } from "@cle
 import { useCourtyardData } from "./hooks/use-courtyard-data";
 import { Pack, PullRecord } from "./data/packs";
 import LandingPage from "./LandingPage";
-// 🟢 PADDLE IMPORT ADDED HERE
 import { initializePaddle, Paddle } from '@paddle/paddle-js';
 
 const CLERK_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
@@ -67,14 +66,11 @@ function urlBase64ToUint8Array(b64:string){
 function UpgradeModal({onClose}:{onClose:()=>void}){
   const {user} = useUser();
   const [stats,setStats]   = useState<any>(null);
-  
-  // 🟢 PADDLE STATE ADDED HERE
   const [paddle, setPaddle] = useState<Paddle>();
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
 
   useEffect(()=>{ fetch("/api/founding-stats").then(r=>r.json()).then(setStats).catch(()=>{}); },[]);
 
-  // 🟢 PADDLE INITIALIZATION ADDED HERE
   useEffect(() => {
     if (import.meta.env.VITE_PADDLE_CLIENT_TOKEN) {
       initializePaddle({
@@ -86,25 +82,13 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
     }
   }, []);
 
-  // 🟢 PADDLE CHECKOUT LOGIC ADDED HERE
   const handleUpgrade = async () => {
     if(!user || !paddle) return;
-    
     paddle.Checkout.open({
-      settings: {
-        displayMode: 'overlay',
-        theme: 'dark',
-      },
-      items: [{
-        priceId: import.meta.env.VITE_PADDLE_PRICE_ID,
-        quantity: 1,
-      }],
-      customer: {
-        email: user.primaryEmailAddress?.emailAddress,
-      },
-      customData: {
-        clerkUserId: user.id, 
-      },
+      settings: { displayMode: 'overlay', theme: 'dark' },
+      items: [{ priceId: import.meta.env.VITE_PADDLE_PRICE_ID, quantity: 1 }],
+      customer: { email: user.primaryEmailAddress?.emailAddress },
+      customData: { clerkUserId: user.id },
     });
   };
 
@@ -139,7 +123,7 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
           </div>
           <div style={{marginBottom:8}}>
             <div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:6,...M}}>
-              <span style={{color:"rgba(255,255,255,.6)"}}><strong style={{color:"#fff"}}>{filled}/100</strong> Early Access Spots Claimed</span>
+              <span style={{color:"rgba(255,255,255,.6)"}}><strong style={{color:"#fff"}}>{filled}/100</strong> Claimed</span>
               <span style={{color:"#ffd166",fontWeight:700}}>Only {remaining} left</span>
             </div>
             <div style={{height:6,background:"#1a2f45",borderRadius:3,overflow:"hidden"}}>
@@ -172,7 +156,6 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
               <button style={{width:"100%",padding:"14px",background:"#00ff88",color:"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:"pointer",...M}}>Sign In to Upgrade →</button>
             </SignInButton>
           )}
-          <div style={{display:"flex",justifyContent:"center",gap:16,fontSize:10,color:"rgba(255,255,255,.3)",...M, marginTop:12}}><span>✓ Cancel anytime</span><span>✓ Secure via Paddle</span></div>
         </div>
       </div>
     </div>
@@ -193,72 +176,82 @@ function useEvHistory(){
   return data;
 }
 
-function EVChart({pack, histData, w=1200, h=320}:{pack:any; histData:HistData; w?:number; h?:number}){
+// 📈 BULLETPROOF TRADINGVIEW/PULLD.IO STYLE CHART
+function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const M = {fontFamily:"'Space Mono',monospace"};
   const color = evc(pack.evRatio);
   let hist = histData[pack.id] || [];
 
   if (!hist || hist.length < 2) {
     return (
-      <div style={{height: h, display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
+      <div style={{height: "100%", minHeight: 250, display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
         <span style={{fontSize:11, color:"rgba(255,255,255,0.3)", ...M}}>Gathering 24h market data...</span>
       </div>
     );
   }
 
-  const chartW = w - 50; 
-  const step = Math.max(1, Math.floor(hist.length/200)); 
+  const step = Math.max(1, Math.floor(hist.length/100)); 
   const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
   
-  const rawMn = Math.min(...pts);
-  const rawMx = Math.max(...pts);
-  const padding = (rawMx - rawMn) * 0.1 || 0.005;
+  const rawMn = Math.min(...pts, 0.95); // Force at least slightly below 1 to show break-even
+  const rawMx = Math.max(...pts, 1.05); // Force at least slightly above 1
+  const padding = (rawMx - rawMn) * 0.1 || 0.05;
   const mn = rawMn - padding;
   const mx = rawMx + padding;
   const rng = mx - mn;
   
-  const tx = (i:number) => i / (pts.length - 1) * chartW;
-  const ty = (v:number) => h - ((v - mn) / rng) * h;
-  const path = pts.map((v,i)=>`${i===0?"M":"L"}${tx(i).toFixed(1)},${ty(v).toFixed(1)}`).join(" ");
-  const by = ty(1.0);
-
-  const firstT = new Date(hist[0].t);
-  const lastT = new Date(hist[hist.length-1].t);
-  const fmt = (d:Date) => d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  // Dynamic coordinates
+  const tx = (i:number) => (i / (pts.length - 1)) * 100; // Percentage width
+  const ty = (v:number) => 100 - (((v - mn) / rng) * 100); // Percentage height
+  
+  // Build SVG path using percentages
+  const path = pts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
+  const by = ty(1.0); // Break-even Y position
 
   return(
-    <div style={{height: h, width: "100%", position: "relative", overflow: "hidden"}}>
-      <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
+    <div style={{height: "100%", minHeight: 250, width: "100%", position: "relative", overflow: "hidden"}}>
+      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
         <defs>
           <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity=".25"/>
-            <stop offset="100%" stopColor={color} stopOpacity=".01"/>
+            <stop offset="0%" stopColor={color} stopOpacity=".2"/>
+            <stop offset="100%" stopColor={color} stopOpacity=".0"/>
           </linearGradient>
         </defs>
         
-        {[0.2, 0.4, 0.6, 0.8].map(p => (
-           <line key={p} x1="0" y1={h*p} x2={chartW} y2={h*p} stroke="rgba(255,255,255,.04)" strokeWidth="1"/>
+        {/* Horizontal Grid Lines */}
+        {[20, 40, 60, 80].map(p => (
+           <line key={p} x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.03)" strokeWidth="1" vectorEffect="non-scaling-stroke"/>
         ))}
 
-        {by>4&&by<h-4&&<line x1="0" y1={by} x2={chartW} y2={by} stroke="rgba(255,56,96,.4)" strokeWidth="1" strokeDasharray="3,3"/>}
+        {/* Gradient Fill */}
+        <path d={path+` L100,100 L0,100 Z`} fill={`url(#cg-${pack.id})`}/>
         
-        <path d={path+` L${chartW},${h} L0,${h} Z`} fill={`url(#cg-${pack.id})`}/>
-        <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
-        
-        <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="3.5" fill={color}/>
-        <circle cx={tx(pts.length-1)} cy={ty(pts[pts.length-1])} r="10" fill={color} opacity="0.3">
-          <animate attributeName="r" values="3.5; 12; 3.5" dur="2s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0.5; 0; 0.5" dur="2s" repeatCount="indefinite" />
-        </circle>
-        
-        <text x={w-2} y={12} fontSize="11" fill="rgba(255,255,255,.4)" fontFamily="monospace" textAnchor="end">{mx.toFixed(3)}x</text>
-        <text x={w-2} y={h/2 + 4} fontSize="11" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="end">{((mx+mn)/2).toFixed(3)}x</text>
-        <text x={w-2} y={h-4} fontSize="11" fill="rgba(255,255,255,.4)" fontFamily="monospace" textAnchor="end">{mn.toFixed(3)}x</text>
-        {by>15&&by<h-15&&<text x={w-2} y={by-6} fontSize="10" fill="#ff3860" fontFamily="monospace" textAnchor="end">1.000x</text>}
-        
-        <text x="0" y={h-6} fontSize="11" fill="rgba(255,255,255,.2)" fontFamily="monospace" dy="-1">{fmt(firstT)}</text>
-        <text x={chartW-5} y={h-6} fontSize="11" fill="rgba(255,255,255,.2)" fontFamily="monospace" textAnchor="end">{fmt(lastT)}</text>
+        {/* Break-even Line (Pulld.io style) */}
+        {by > 5 && by < 95 && (
+          <g>
+            <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="4,4" vectorEffect="non-scaling-stroke" opacity="0.6"/>
+          </g>
+        )}
+
+        {/* Sharp Main Line */}
+        <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
       </svg>
+
+      {/* HTML Overlays (Keeps text sharp regardless of SVG stretch) */}
+      <div style={{position: "absolute", top: 10, right: 10, color: color, fontSize: 11, fontWeight: 800, ...M}}>{mx.toFixed(3)}x</div>
+      <div style={{position: "absolute", bottom: 10, right: 10, color: "rgba(255,255,255,0.3)", fontSize: 11, ...M}}>{mn.toFixed(3)}x</div>
+      
+      {by > 5 && by < 95 && (
+        <div style={{position: "absolute", top: `${by}%`, right: 0, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "2px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px 0 0 4px", ...M}}>
+          Break-even 1.000
+        </div>
+      )}
+
+      {/* Live Pulsing Dot at the very end of the line */}
+      <div style={{position: "absolute", top: `${ty(pts[pts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)"}}>
+         <div style={{width: 8, height: 8, background: color, borderRadius: "50%", boxShadow: `0 0 10px ${color}`}}></div>
+         <div style={{width: 8, height: 8, background: color, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
+      </div>
     </div>
   );
 }
@@ -269,16 +262,15 @@ const CSS=`
 body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 ::-webkit-scrollbar{width:3px;height:3px}::-webkit-scrollbar-thumb{background:#1a2a3a;border-radius:2px}
 
+@keyframes ping {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
 .ld{display:inline-block;width:6px;height:6px;border-radius:50%;background:#00ff88;animation:lp 2s infinite}
 @keyframes lp{0%,100%{opacity:1}50%{opacity:.25}}
 
-.ticker-wrap{background:#0a0e16;border-bottom:1px solid rgba(255,255,255,.06);height:32px;display:flex;align-items:center;overflow:hidden;flex-shrink:0}
-.ticker-lbl{padding:0 14px;font-size:9px;font-weight:700;color:#00ff88;letter-spacing:2px;font-family:'Space Mono',monospace;border-right:1px solid rgba(255,255,255,.06);height:100%;display:flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap}
-.ticker-track{display:flex;white-space:nowrap;animation:tick 60s linear infinite}
-.ticker-item{display:inline-flex;align-items:center;gap:8px;padding:0 18px;font-size:10px;border-right:1px solid rgba(255,255,255,.04);height:32px;font-family:'Space Mono',monospace;flex-shrink:0}
-@keyframes tick{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
-
-.nav{height:48px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:#0a0e16;flex-shrink:0}
+.nav{height:48px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:#0a0e16;flex-shrink:0; position: sticky; top: 0; z-index: 50;}
 .hstat{padding:4px 12px;border:1px solid rgba(255,255,255,.07);border-radius:6px;text-align:center;flex-shrink:0;background:rgba(255,255,255,.02)}
 .hstat-l{font-size:7px;color:rgba(255,255,255,.3);letter-spacing:1.5px;font-family:'Space Mono',monospace;text-transform:uppercase}
 .hstat-v{font-weight:700;font-size:14px;line-height:1.3;font-family:'Syne',sans-serif}
@@ -291,9 +283,23 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .cat-tab:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.15)}
 .cat-tab.on{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.35);color:#00ff88}
 
-.tb{background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:4px 10px;font-size:9px;color:rgba(255,255,255,.35);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;font-weight:700;letter-spacing:.05em}
-.tb:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.18)}
-.tb.on{color:#00ff88;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.07)}
+.custom-select {
+  appearance: none;
+  background: #0d1220;
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #fff;
+  padding: 6px 28px 6px 12px;
+  border-radius: 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='white' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+}
+.custom-select:focus { border-color: #00ff88; }
 
 .sig-badge{display:inline-block;padding:3px 9px;border-radius:5px;font-size:8px;font-weight:700;letter-spacing:.8px;border:1px solid;font-family:'Space Mono',monospace;white-space:nowrap;text-transform:uppercase}
 
@@ -301,15 +307,9 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 
 .pcard{background:#0d1220;border:1px solid rgba(255,255,255,.07);border-radius:14px;cursor:pointer;transition:all .2s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden}
 .pcard:hover{border-color:rgba(255,255,255,.15);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.6)}
-.pcard.sel{border-color:rgba(0,255,136,.4);box-shadow:0 0 0 1px rgba(0,255,136,.15),0 12px 40px rgba(0,0,0,.5)}
 .pcard-top{padding:13px 13px 10px}
 .pcard-bot{border-top:1px solid rgba(255,255,255,.05);padding:10px 13px;background:rgba(0,0,0,.2)}
 .pcard-stripe{position:absolute;top:0;left:0;right:0;height:2px}
-
-.bell{all:unset;cursor:pointer;width:28px;height:28px;border:1px solid rgba(255,255,255,.08);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;transition:all .15s}
-.bell:hover{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.04)}
-.bell.on{border-color:rgba(255,209,102,.5);background:rgba(255,209,102,.08);animation:ap 2s infinite}
-@keyframes ap{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.3)}70%{box-shadow:0 0 0 5px rgba(255,209,102,0)}}
 
 .feed-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start;background:#0d1220;transition:background .15s}
 .feed-card:hover{background:#111827}
@@ -322,7 +322,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* 📱 MOBILE CSS FIXES */
+/* 📱 MOBILE NAVIGATION BAR */
 .mobile-nav {
   display: none;
   position: fixed;
@@ -364,6 +364,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 /* Desktop classes for Hero text */
 .hero-title { font-size: 28px; }
 .hero-flex-row { flex-direction: row; align-items: center; }
+.filter-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.07); background: #0a0e16; flex-wrap: wrap; }
 
 @media(max-width:768px){
   .nav{padding:0 10px;gap:6px;height:52px;overflow-x:auto}
@@ -387,20 +388,18 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   }
 
   .pack-grid{grid-template-columns:1fr;gap:8px;padding:8px} 
-  .ticker-wrap{display:none} 
   .budget-stats-grid { grid-template-columns: 1fr 1fr; } 
 
-  /* Header un-stick on mobile */
+  /* Fix Header and allow full page scroll */
   .pack-detail-header { position: static !important; flex-direction: column !important; align-items: flex-start !important; padding: 16px !important; }
-  .pack-detail-header img { display: none; } /* Hide small image if stacking */
+  .pack-detail-header img { display: none; } 
   .pack-detail-header .back-btn { margin-bottom: 8px; }
   
-  /* Hero Text shrink */
   .hero-title { font-size: 20px !important; line-height: 1.2 !important; }
   .hero-flex-row { flex-direction: column !important; align-items: flex-start !important; gap: 12px; }
   
-  /* Fix chart squeeze */
-  .chart-container { height: 250px !important; }
+  .filter-row { justify-content: space-between; padding: 8px; }
+  .custom-select { flex: 1; text-align: center; } /* Stretch selects on mobile */
 }
 
 @media(max-width:480px){
@@ -408,7 +407,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .budget-pro-grid { grid-template-columns: 1fr; } 
   .budget-header-wrap { flex-direction: column; align-items: flex-start; gap: 12px; }
   .budget-header-wrap > div:last-child { text-align: left !important; }
-  .stat-box-container { grid-template-columns: 1fr 1fr !important; } /* Make 4-box grid a 2x2 on small phones */
+  .stat-box-container { grid-template-columns: 1fr 1fr !important; } 
 }
 `;
 
@@ -519,7 +518,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
 
   return (
     <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
-      <div className="pack-detail-header" style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
+      <div className="pack-detail-header" style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, background:"#0a0e16", zIndex:10}}>
         <button className="back-btn" onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>← Back</button>
         <img src={packImg(p.id)} alt="" style={{width:32, height:46, objectFit:"contain"}} />
         <div style={{flex:1}}>
@@ -567,7 +566,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
               <h3 style={{fontSize:14, fontWeight:800, color:"#fff", margin:0, ...M}}>CALIBRATED EV TREND (24H)</h3>
             </div>
             <div className="chart-container" style={{height: 320, width: "100%"}}>
-              <EVChart pack={p} histData={histData} w={1200} h={320} />
+              <EVChart pack={p} histData={histData} />
             </div>
           </div>
 
@@ -934,9 +933,10 @@ function Dashboard(){
         ))}
       </nav>
 
-      <div className="mobile-main-area" style={{flex:1,display:"flex",overflow:"hidden"}}>
+      {/* FULL PAGE SCROLLING FIX: Applied overflowY to this entire main area */}
+      <div className="mobile-main-area" style={{flex:1,display:"flex",overflowY:"auto",overflowX:"hidden"}}>
         {!sel && (
-          <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+          <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden",position:"sticky",top:0,height:"100%"}}>
             <div style={{padding:"9px 10px 3px",fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M}}>WORKSPACE</div>
             {([["packs","⚡","EV Terminal"],["budget","💰","Budget Advisor"],["feed","📋","Pull Feed"]] as [string,string,string][]).map(([v,ico,lbl])=>(
               <button key={v} className={`sb-btn${view===v?" on":""}`} onClick={()=>{setView(v as any); setSel(null);}} style={{borderLeftColor:view===v?"#00ff88":"transparent",background:view===v?"rgba(255,255,255,.025)":"transparent",color:view===v?"#c8dff0":"#3a5068"}}>
@@ -969,15 +969,15 @@ function Dashboard(){
           </aside>
         )}
 
-        <main style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
-          {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
+        <main style={{flex:1,display:"flex",flexDirection:"column"}}>
+          {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,paddingTop:100}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
 
           {sel ? (
              <FullPackPage sel={sel} isPro={isPro} alerts={alerts} histData={histData} allPulls={data?.recentPulls || []} onClose={()=>setSel(null)} onUpgrade={()=>setShowUpgrade(true)} onToggleAlert={toggleAlert} />
           ) : (
              <>
                {data&&view==="packs"&&(
-                 <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+                 <div style={{flex:1,display:"flex",flexDirection:"column"}}>
                    <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
                      <div className="hero-flex-row" style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
                        <div style={{flex:1}}>
@@ -1010,19 +1010,25 @@ function Dashboard(){
                      })}
                    </div>
 
-                   <div style={{display:"flex",alignItems:"center",gap:4,padding:"5px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,flexWrap:"wrap" as const}}>
-                     <span style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginRight:4}}>{rows.length} packs</span>
-                     <button className={`tb${flt==="all"?" on":""}`} onClick={()=>setFlt("all")}>All</button>
-                     <button className={`tb${flt==="pos"?" on":""}`} onClick={()=>setFlt("pos")}>+EV Only</button>
-                     <button className={`tb${flt==="neg"?" on":""}`} onClick={()=>setFlt("neg")}>−EV Only</button>
-                     <span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:8,...M}}>SORT BY</span>
-                     <button className={`tb${sort==="decision"?" on":""}`} onClick={()=>setSort("decision")}>🎯 Recommended ↕</button>
-                     <button className={`tb${sort==="ev"?" on":""}`} onClick={()=>setSort("ev")}>Highest EV ↕</button>
-                     <button className={`tb${sort==="bb"?" on":""}`} onClick={()=>setSort("bb")}>Buyback EV ↕</button>
-                     <button className={`tb${sort==="price"?" on":""}`} onClick={()=>setSort("price")}>Price ↕</button>
+                   {/* 🔥 NEW MOBILE FRIENDLY COMPACT FILTERS */}
+                   <div className="filter-row">
+                     <span style={{fontSize:10,color:"rgba(255,255,255,.4)",...M,marginRight:4}}>{rows.length} packs</span>
+                     
+                     <select value={flt} onChange={(e)=>setFlt(e.target.value as any)} className="custom-select">
+                       <option value="all">Filter: All</option>
+                       <option value="pos">Filter: +EV</option>
+                       <option value="neg">Filter: −EV</option>
+                     </select>
+
+                     <select value={sort} onChange={(e)=>setSort(e.target.value as any)} className="custom-select">
+                       <option value="decision">Sort: Recommended</option>
+                       <option value="ev">Sort: Highest EV</option>
+                       <option value="bb">Sort: Buyback EV</option>
+                       <option value="price">Sort: Price</option>
+                     </select>
                    </div>
 
-                   <div style={{flex:1,overflowY:"auto"}}>
+                   <div style={{flex:1}}>
                      <div className="pack-grid">
                        {rows.map((pack,idx)=>{
                          const sg=sig(pack.evRatio),d=dec(pack);
@@ -1086,6 +1092,7 @@ function Dashboard(){
                  </div>
                )}
 
+               {/* BUDGET ADVISOR */}
                {data&&view==="budget"&&(!isPro?(
                 <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "radial-gradient(circle at center, rgba(0,255,136,0.03) 0%, rgba(6,6,8,1) 70%)" }}>
             <div style={{ background: "#0a0e16", border: "1px solid #1a2f45", borderRadius: 16, width: "100%", maxWidth: 440, overflow: "hidden" }}>
@@ -1138,7 +1145,7 @@ function Dashboard(){
             </div>
           </div>
                 ):(
-                 <div style={{flex:1,overflowY:"auto",padding:16}}>
+                 <div style={{flex:1,padding:16}}>
                    <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
                    <p style={{fontSize:12,color:"rgba(255,255,255,.3)",lineHeight:1.6,maxWidth:560,marginBottom:16}}>Tell us your budget. We find the best pack ranked by real buyback EV — actual cash after all fees.</p>
                    <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap" as const}}>
@@ -1194,8 +1201,9 @@ function Dashboard(){
                  </div>
                ))}
 
+               {/* FEED */}
                {data&&view==="feed"&&(
-                 <div style={{flex:1,overflowY:"auto",padding:10,display:"flex",flexDirection:"column",gap:6}}>
+                 <div style={{flex:1,padding:10,display:"flex",flexDirection:"column",gap:6}}>
                    <div style={{padding:"6px 2px 10px",display:"flex",alignItems:"center",gap:10}}><span style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:16,color:"#fff"}}>Live Pull Feed</span><span style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>{isPro?`${Math.min(data.recentPulls.length,50)} pulls`:"8 pulls — upgrade for 50"}</span>{!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{marginLeft:"auto",padding:"3px 10px",background:"rgba(0,255,136,.1)",border:"1px solid rgba(0,255,136,.25)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade for 50</button>}</div>
                    {(isPro ? data.recentPulls.slice(0,50) : data.recentPulls.slice(0,8)).map((pull,_pullIdx)=>{
                      const name=pull.buyer??pull.user??"anon"; const fmv=pull.fmv??0; const packId=pull.packId??""; const packObj=data.packs.find(p=>p.id===packId);
