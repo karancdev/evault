@@ -193,7 +193,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const step = Math.max(1, Math.floor(hist.length/100)); 
   const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
   
-  if (pts.length < 2) return null; // Safe fallback to prevent rendering crash
+  if (pts.length < 2) return null; 
   
   const rawMn = Math.min(...pts, 0.95);
   const rawMx = Math.max(...pts, 1.05);
@@ -202,16 +202,14 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const mx = rawMx + padding;
   const rng = mx - mn;
   
-  // Dynamic coordinates using percentages
   const tx = (i:number) => (i / (pts.length - 1)) * 100; 
   const ty = (v:number) => 100 - (((v - mn) / rng) * 100); 
   
-  // Build SVG path
   const path = pts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
   const by = ty(1.0); 
 
   return(
-    <div style={{height: "100%", minHeight: 250, width: "100%", position: "relative", overflow: "hidden"}}>
+    <div style={{height: "100%", minHeight: 250, width: "100%", position: "relative", overflow: "hidden", borderRadius: 8}}>
       <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
         <defs>
           <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
@@ -220,28 +218,23 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
           </linearGradient>
         </defs>
         
-        {/* Horizontal Grid Lines */}
         {[20, 40, 60, 80].map(p => (
            <line key={p} x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.03)" strokeWidth="1" vectorEffect="non-scaling-stroke"/>
         ))}
 
-        {/* Gradient Fill */}
         <path d={path+` L100,100 L0,100 Z`} fill={`url(#cg-${pack.id})`}/>
         
-        {/* Break-even Line (Pulld.io style) */}
         {by > 5 && by < 95 && (
           <g>
             <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="4,4" vectorEffect="non-scaling-stroke" opacity="0.6"/>
           </g>
         )}
 
-        {/* Sharp Main Line */}
         <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
       </svg>
 
-      {/* HTML Overlays */}
-      <div style={{position: "absolute", top: 10, right: 10, color: color, fontSize: 11, fontWeight: 800, ...M}}>{mx.toFixed(3)}x</div>
-      <div style={{position: "absolute", bottom: 10, right: 10, color: "rgba(255,255,255,0.3)", fontSize: 11, ...M}}>{mn.toFixed(3)}x</div>
+      <div style={{position: "absolute", top: 10, right: 8, color: color, fontSize: 11, fontWeight: 800, ...M}}>{mx.toFixed(3)}x</div>
+      <div style={{position: "absolute", bottom: 10, right: 8, color: "rgba(255,255,255,0.3)", fontSize: 11, ...M}}>{mn.toFixed(3)}x</div>
       
       {by > 5 && by < 95 && (
         <div style={{position: "absolute", top: `${by}%`, right: 0, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "2px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px 0 0 4px", ...M}}>
@@ -249,7 +242,6 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
         </div>
       )}
 
-      {/* Live Pulsing Dot */}
       <div style={{position: "absolute", top: `${ty(pts[pts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)"}}>
          <div style={{width: 8, height: 8, background: color, borderRadius: "50%", boxShadow: `0 0 10px ${color}`}}></div>
          <div style={{width: 8, height: 8, background: color, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
@@ -279,7 +271,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .ticker-item{display:inline-flex;align-items:center;gap:8px;padding:0 18px;font-size:10px;border-right:1px solid rgba(255,255,255,.04);height:32px;font-family:'Space Mono',monospace;flex-shrink:0}
 @keyframes tick{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 
-.nav{height:48px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:#0a0e16;flex-shrink:0; position: sticky; top: 0; z-index: 50;}
+.nav{height:48px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:#0a0e16;flex-shrink:0;}
 .hstat{padding:4px 12px;border:1px solid rgba(255,255,255,.07);border-radius:6px;text-align:center;flex-shrink:0;background:rgba(255,255,255,.02)}
 .hstat-l{font-size:7px;color:rgba(255,255,255,.3);letter-spacing:1.5px;font-family:'Space Mono',monospace;text-transform:uppercase}
 .hstat-v{font-weight:700;font-size:14px;line-height:1.3;font-family:'Syne',sans-serif}
@@ -292,20 +284,9 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .cat-tab:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.15)}
 .cat-tab.on{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.35);color:#00ff88}
 
-.custom-select {
-  appearance: none;
-  background: #0d1220;
-  border: 1px solid rgba(255,255,255,0.1);
-  color: #fff;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-family: 'Space Mono', monospace;
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
-  outline: none;
-}
-.custom-select:focus { border-color: #00ff88; }
+.tb{background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:4px 10px;font-size:9px;color:rgba(255,255,255,.35);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;font-weight:700;letter-spacing:.05em}
+.tb:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.18)}
+.tb.on{color:#00ff88;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.07)}
 
 .sig-badge{display:inline-block;padding:3px 9px;border-radius:5px;font-size:8px;font-weight:700;letter-spacing:.8px;border:1px solid;font-family:'Space Mono',monospace;white-space:nowrap;text-transform:uppercase}
 
@@ -329,84 +310,72 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* 📱 MOBILE NAVIGATION BAR */
-.mobile-nav {
-  display: none;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 60px;
-  background: #0a0e16;
-  border-top: 1px solid rgba(255,255,255,0.07);
-  z-index: 100;
-  align-items: center;
-  justify-content: space-around;
-  padding: 0 10px;
-}
-.mobile-nav-btn {
-  all: unset;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 60px;
-  height: 100%;
-  cursor: pointer;
-  color: rgba(255,255,255,0.4);
-  font-family: 'Space Mono', monospace;
-  font-size: 9px;
-  font-weight: 700;
-  transition: color 0.2s;
-}
-.mobile-nav-btn.on { color: #00ff88; }
-.mobile-nav-btn span { font-size: 16px; }
+/* --- RESPONSIVE FIXES --- */
 
-/* Responsive Layout Helpers */
-.budget-pro-grid { grid-template-columns: 1fr 1fr; display: grid; gap: 16px; margin-bottom: 24px; }
-.budget-stats-grid { grid-template-columns: repeat(4, 1fr); display: grid; gap: 8px; margin-bottom: 10px; }
-.budget-header-wrap { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; }
-
-/* Desktop classes for Hero text */
-.hero-title { font-size: 28px; }
-.hero-flex-row { flex-direction: row; align-items: center; }
-.filter-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.07); background: #0a0e16; flex-wrap: wrap; }
+.mobile-nav { display: none; }
+.mobile-only-filters { display: none; }
+.desktop-filters { display: flex; }
 
 @media(max-width:768px){
-  .nav{padding:0 10px;gap:6px;height:52px;overflow-x:auto}
+  /* HEADER & NAV */
+  .nav{padding:0 10px;gap:6px;height:52px;overflow-x:auto; position: sticky; top: 0; z-index: 50;}
   .hstat{display:none} 
   aside{display:none!important} 
   
-  .mobile-nav { display: flex; }
+  /* MOBILE BOTTOM NAV */
+  .mobile-nav {
+    display: flex;
+    position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
+    background: #0a0e16; border-top: 1px solid rgba(255,255,255,0.07);
+    z-index: 100; align-items: center; justify-content: space-around; padding: 0 10px;
+  }
+  .mobile-nav-btn {
+    all: unset; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; width: 60px; height: 100%; cursor: pointer; color: rgba(255,255,255,0.4);
+    font-family: 'Space Mono', monospace; font-size: 9px; font-weight: 700; transition: color 0.2s;
+  }
+  .mobile-nav-btn.on { color: #00ff88; }
+  .mobile-nav-btn span { font-size: 16px; }
+  
   .mobile-main-area { padding-bottom: 60px; } 
 
-  .hero-stats-grid {
-    display: flex !important;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    gap: 8px;
-    scroll-snap-type: x mandatory;
+  /* ALLOW FULL PAGE SCROLL ON MOBILE */
+  .dashboard-view { overflow-y: auto !important; }
+  .grid-wrapper { overflow-y: visible !important; flex: none !important; }
+
+  /* HERO SECTION HORIZONTAL SCROLL */
+  .hero-stats-grid { display: flex !important; overflow-x: auto; padding-bottom: 8px; gap: 8px; scroll-snap-type: x mandatory; }
+  .hero-stats-grid > div { min-width: 140px; flex-shrink: 0; scroll-snap-align: start; }
+  .hero-title { font-size: 22px !important; white-space: normal !important; line-height: 1.2 !important; }
+  .hero-row { flex-direction: column !important; align-items: flex-start !important; gap: 10px !important; }
+
+  /* FILTERS: Hide desktop buttons, show clean dropdowns */
+  .desktop-filters { display: none !important; }
+  .mobile-only-filters { 
+    display: flex !important; gap: 8px; padding: 10px; 
+    background: #0a0e16; border-bottom: 1px solid rgba(255,255,255,0.07); 
   }
-  .hero-stats-grid > div {
-    min-width: 150px; 
-    flex-shrink: 0;
-    scroll-snap-align: start;
+  .mobile-only-filters select { 
+    flex: 1; background: #0d1220; border: 1px solid rgba(255,255,255,0.1); 
+    color: #fff; padding: 8px; border-radius: 6px; font-family: 'Space Mono', monospace; 
+    font-size: 10px; font-weight: 700; outline: none; 
   }
 
-  .pack-grid{grid-template-columns:1fr;gap:8px;padding:8px} 
-  .budget-stats-grid { grid-template-columns: 1fr 1fr; } 
+  /* PACK GRID */
+  .pack-grid { grid-template-columns: 1fr; gap: 8px; padding: 8px; } 
+  .ticker-wrap { display: none; } 
 
-  /* Fix Header and allow full page scroll */
-  .pack-detail-header { position: static !important; flex-direction: column !important; align-items: flex-start !important; padding: 16px !important; }
-  .pack-detail-header img { display: none; } 
-  .pack-detail-header .back-btn { margin-bottom: 8px; }
+  /* BUDGET TAB */
+  .budget-stats-grid { grid-template-columns: 1fr 1fr !important; } 
+
+  /* PACK DETAIL PAGE */
+  .pack-header { position: relative !important; flex-direction: column !important; align-items: flex-start !important; padding: 16px !important; gap: 12px !important; }
+  .pack-header img { display: none; }
+  .stat-box-container { grid-template-columns: 1fr 1fr !important; }
   
-  .hero-title { font-size: 20px !important; line-height: 1.2 !important; }
-  .hero-flex-row { flex-direction: column !important; align-items: flex-start !important; gap: 12px; }
-  
-  .filter-row { justify-content: space-between; padding: 8px; }
-  .custom-select { flex: 1; text-align: center; } 
+  /* PULL FEED */
+  .feed-card { padding: 8px !important; gap: 8px !important; }
+  .feed-card img, .feed-card > div:first-child { width: 44px !important; height: 60px !important; }
 }
 
 @media(max-width:480px){
@@ -414,7 +383,6 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .budget-pro-grid { grid-template-columns: 1fr; } 
   .budget-header-wrap { flex-direction: column; align-items: flex-start; gap: 12px; }
   .budget-header-wrap > div:last-child { text-align: left !important; }
-  .stat-box-container { grid-template-columns: 1fr 1fr !important; } 
 }
 `;
 
@@ -525,8 +493,8 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
 
   return (
     <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
-      <div className="pack-detail-header" style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, background:"#0a0e16", zIndex:10}}>
-        <button className="back-btn" onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>← Back</button>
+      <div className="pack-header" style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
+        <button onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>← Back</button>
         <img src={packImg(p.id)} alt="" style={{width:32, height:46, objectFit:"contain"}} />
         <div style={{flex:1}}>
           <h1 style={{fontSize:22, fontWeight:800, color:"#fff", margin:0, lineHeight:1}}>{p.name}</h1>
@@ -886,7 +854,7 @@ function Dashboard(){
 
   return(
     <div style={{display:"flex",flexDirection:"column",height:"100vh",background:"#060608",color:"#e8edf5"}}>
-      {/* 🚀 THE FIX: This forces React to read the CSS as raw HTML instead of escaping it 🚀 */}
+      {/* 🚀 CSS injected directly to prevent mangling 🚀 */}
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       
       {showUpgrade&&<UpgradeModal onClose={()=>setShowUpgrade(false)}/>}
@@ -942,9 +910,9 @@ function Dashboard(){
         ))}
       </nav>
 
-      <div className="mobile-main-area" style={{flex:1,display:"flex",overflowY:"auto",overflowX:"hidden"}}>
+      <div className="mobile-main-area" style={{flex:1,display:"flex",overflow:"hidden"}}>
         {!sel && (
-          <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden",position:"sticky",top:0,height:"100%"}}>
+          <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden"}}>
             <div style={{padding:"9px 10px 3px",fontSize:7,color:"rgba(255,255,255,.3)",letterSpacing:1.5,...M}}>WORKSPACE</div>
             {([["packs","⚡","EV Terminal"],["budget","💰","Budget Advisor"],["feed","📋","Pull Feed"]] as [string,string,string][]).map(([v,ico,lbl])=>(
               <button key={v} className={`sb-btn${view===v?" on":""}`} onClick={()=>{setView(v as any); setSel(null);}} style={{borderLeftColor:view===v?"#00ff88":"transparent",background:view===v?"rgba(255,255,255,.025)":"transparent",color:view===v?"#c8dff0":"#3a5068"}}>
@@ -977,19 +945,19 @@ function Dashboard(){
           </aside>
         )}
 
-        <main style={{flex:1,display:"flex",flexDirection:"column"}}>
-          {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,paddingTop:100}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
+        <main className="dashboard-view" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+          {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
 
           {sel ? (
              <FullPackPage sel={sel} isPro={isPro} alerts={alerts} histData={histData} allPulls={data?.recentPulls || []} onClose={()=>setSel(null)} onUpgrade={()=>setShowUpgrade(true)} onToggleAlert={toggleAlert} />
           ) : (
              <>
                {data&&view==="packs"&&(
-                 <div style={{flex:1,display:"flex",flexDirection:"column"}}>
+                 <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
                    <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
-                     <div className="hero-flex-row" style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
+                     <div className="hero-row" style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
                        <div style={{flex:1}}>
-                         <h1 className="hero-title" style={{fontWeight:800,color:"#fff",lineHeight:1.1,letterSpacing:-0.5,fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
+                         <h1 className="hero-title" style={{fontWeight:800,fontSize:28,color:"#fff",lineHeight:1.1,letterSpacing:-0.5,fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
                          <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
                        </div>
                        {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",flexShrink:0}}>Rip a Pack ↗</a>}
@@ -1018,16 +986,27 @@ function Dashboard(){
                      })}
                    </div>
 
-                   <div className="filter-row">
-                     <span style={{fontSize:10,color:"rgba(255,255,255,.4)",...M,marginRight:4}}>{rows.length} packs</span>
-                     
-                     <select value={flt} onChange={(e)=>setFlt(e.target.value as any)} className="custom-select">
+                   {/* Desktop Fast Filters */}
+                   <div className="desktop-filters" style={{display:"flex",alignItems:"center",gap:4,padding:"5px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,flexWrap:"wrap" as const}}>
+                     <span style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginRight:4}}>{rows.length} packs</span>
+                     <button className={`tb${flt==="all"?" on":""}`} onClick={()=>setFlt("all")}>All</button>
+                     <button className={`tb${flt==="pos"?" on":""}`} onClick={()=>setFlt("pos")}>+EV Only</button>
+                     <button className={`tb${flt==="neg"?" on":""}`} onClick={()=>setFlt("neg")}>−EV Only</button>
+                     <span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:8,...M}}>SORT BY</span>
+                     <button className={`tb${sort==="decision"?" on":""}`} onClick={()=>setSort("decision")}>🎯 Recommended ↕</button>
+                     <button className={`tb${sort==="ev"?" on":""}`} onClick={()=>setSort("ev")}>Highest EV ↕</button>
+                     <button className={`tb${sort==="bb"?" on":""}`} onClick={()=>setSort("bb")}>Buyback EV ↕</button>
+                     <button className={`tb${sort==="price"?" on":""}`} onClick={()=>setSort("price")}>Price ↕</button>
+                   </div>
+
+                   {/* Mobile Sleek Dropdown Filters */}
+                   <div className="mobile-only-filters">
+                     <select value={flt} onChange={(e)=>setFlt(e.target.value as any)}>
                        <option value="all">Filter: All</option>
                        <option value="pos">Filter: +EV</option>
                        <option value="neg">Filter: −EV</option>
                      </select>
-
-                     <select value={sort} onChange={(e)=>setSort(e.target.value as any)} className="custom-select">
+                     <select value={sort} onChange={(e)=>setSort(e.target.value as any)}>
                        <option value="decision">Sort: Recommended</option>
                        <option value="ev">Sort: Highest EV</option>
                        <option value="bb">Sort: Buyback EV</option>
@@ -1035,7 +1014,7 @@ function Dashboard(){
                      </select>
                    </div>
 
-                   <div style={{flex:1}}>
+                   <div className="grid-wrapper" style={{flex:1,overflowY:"auto"}}>
                      <div className="pack-grid">
                        {rows.map((pack,idx)=>{
                          const sg=sig(pack.evRatio),d=dec(pack);
@@ -1099,6 +1078,7 @@ function Dashboard(){
                  </div>
                )}
 
+               {/* BUDGET ADVISOR */}
                {data&&view==="budget"&&(!isPro?(
                 <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "radial-gradient(circle at center, rgba(0,255,136,0.03) 0%, rgba(6,6,8,1) 70%)" }}>
             <div style={{ background: "#0a0e16", border: "1px solid #1a2f45", borderRadius: 16, width: "100%", maxWidth: 440, overflow: "hidden" }}>
@@ -1151,7 +1131,7 @@ function Dashboard(){
             </div>
           </div>
                 ):(
-                 <div style={{flex:1,padding:16}}>
+                 <div className="grid-wrapper" style={{flex:1,overflowY:"auto",padding:16}}>
                    <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
                    <p style={{fontSize:12,color:"rgba(255,255,255,.3)",lineHeight:1.6,maxWidth:560,marginBottom:16}}>Tell us your budget. We find the best pack ranked by real buyback EV — actual cash after all fees.</p>
                    <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap" as const}}>
@@ -1209,7 +1189,7 @@ function Dashboard(){
 
                {/* FEED */}
                {data&&view==="feed"&&(
-                 <div style={{flex:1,padding:10,display:"flex",flexDirection:"column",gap:6}}>
+                 <div className="grid-wrapper" style={{flex:1,overflowY:"auto",padding:10,display:"flex",flexDirection:"column",gap:6}}>
                    <div style={{padding:"6px 2px 10px",display:"flex",alignItems:"center",gap:10}}><span style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:16,color:"#fff"}}>Live Pull Feed</span><span style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>{isPro?`${Math.min(data.recentPulls.length,50)} pulls`:"8 pulls — upgrade for 50"}</span>{!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{marginLeft:"auto",padding:"3px 10px",background:"rgba(0,255,136,.1)",border:"1px solid rgba(0,255,136,.25)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade for 50</button>}</div>
                    {(isPro ? data.recentPulls.slice(0,50) : data.recentPulls.slice(0,8)).map((pull,_pullIdx)=>{
                      const name=pull.buyer??pull.user??"anon"; const fmv=pull.fmv??0; const packId=pull.packId??""; const packObj=data.packs.find(p=>p.id===packId);
