@@ -130,20 +130,32 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin','*');
   res.setHeader('Cache-Control','public, s-maxage=10, stale-while-revalidate=30');
 
+  // TELEGRAM BOT SETUP
+  const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+  const tgChatId = "6060672513"; // Your direct Chat ID
+
   try {
     const dbH = {'apikey':AK,'Authorization':`Bearer ${AK}`};
+    
+    // Time threshold: Don't alert if we sent one for this pack in the last 45 mins
+    const cooldownTime = new Date(Date.now() - 45 * 60 * 1000).toISOString();
 
-    const [vmRes, pullFeedRes, oddsRes, liveRes] = await Promise.all([
+    const [vmRes, pullFeedRes, oddsRes, liveRes, alertRes] = await Promise.all([
       fetch('https://api.courtyard.io/vending-machines',{headers:H}),
       fetch('https://api.courtyard.io/index/query/recent-pulls?limit=50',{headers:H}),
       fetch(`${SB}/rest/v1/pack_odds_history?select=pack_slug,expected_value,win_rate_percent,recorded_at&order=recorded_at.desc&limit=200`,{headers:dbH}),
       fetch(`${SB}/rest/v1/live_pulls?select=pack_slug,fmv_usd,title,pulled_at,collectible_id&fmv_usd=gt.0&limit=2000&order=pulled_at.desc`,{headers:dbH}),
+      fetch(`${SB}/rest/v1/alert_logs?select=pack_id&fired_at=gte.${cooldownTime}`,{headers:dbH}) // GET RECENT ALERTS
     ]);
 
     const vms = vmRes.ok ? (await vmRes.json()).vendingMachines??[] : [];
     const feedData = pullFeedRes.ok ? (await pullFeedRes.json()).assets??[] : [];
     const oddsRows = oddsRes.ok ? await oddsRes.json() : [];
     const liveRows = liveRes.ok ? await liveRes.json() : [];
+    const recentAlerts = alertRes.ok ? await alertRes.json() : [];
+
+    // Map the packs currently on cooldown
+    const cooldownPacks = new Set(recentAlerts.map(a => a.pack_id));
 
     const oddsMap = {};
     for(const r of oddsRows) { if(!oddsMap[r.pack_slug]) oddsMap[r.pack_slug] = r; }
@@ -170,8 +182,9 @@ export default async function handler(req, res) {
     }
 
     const packs = [];
+    const alertsToFire = [];
+    const logsToInsert = [];
     
-    // 🕵️ FIXED MTG SEPARATOR
     let mtgCounter = 0;
     const MTG_TIERS = [10, 25, 100]; 
 
@@ -182,7 +195,6 @@ export default async function handler(req, res) {
       let packPrice = getPrice(vm, id);
       let packName = vm.title ?? vm.name ?? id;
 
-      // Cleanly separate MTG packs by price without destroying their tracking ID
       const isMtg = id.toLowerCase().includes('mtg-sealed-booster') || packName.toLowerCase().includes('sealed magic');
       if (isMtg) {
         packPrice = MTG_TIERS[mtgCounter] || packPrice; 
@@ -205,12 +217,52 @@ export default async function handler(req, res) {
       const signal = buildSignal(evRatio, buybackEv, pullCount, confidence);
       const cat = catFromSlug(id);
 
-      packs.push({
+      const packData = {
         id, name: packName, category: cat, categoryTitle: CAT_TITLE[cat] ?? cat,
         categoryColor: CAT_COLOR[cat] ?? '#888', price: packPrice, evRatio, buybackEv,
         calEv: evRatio * packPrice, winRate, pullCount, confidence, hasData: true, signal,
         recentHistory: historyByPack[id] || [] 
-      });
+      };
+
+      packs.push(packData);
+
+      // --- 🚨 TELEGRAM SNIPER LOGIC 🚨 ---
+      // If it's a BUY/STRONG BUY (Score 5 or 6) AND not on cooldown...
+      if (signal.score >= 5 && !cooldownPacks.has(id)) {
+        alertsToFire.push(packData);
+        logsToInsert.push({
+          pack_id: id, // Actually saving the real pack name now!
+          endpoint: 'telegram_bot',
+          ev_ratio: evRatio,
+          alert_type: signal.score === 6 ? 'strong_buy' : 'buy',
+          fired_at: new Date().toISOString()
+        });
+      }
+    }
+
+    // FIRE MESSAGES OUT TO TELEGRAM
+    if (alertsToFire.length > 0 && tgToken) {
+      for (const p of alertsToFire) {
+        const msg = `🚨 *PACKPULSE ${p.signal.action.replace(/[^A-Za-z\s]/g, '').trim()} ALERT* 🚨\n\n📦 *${p.name}*\n💰 Pack Price: $${p.price}\n📈 Raw EV: ${p.evRatio.toFixed(2)}x\n💵 Buyback Cash: ${p.buybackEv.toFixed(2)}x\n📊 Tracking ${p.pullCount} verified pulls.\n\n_Engine Notes: ${p.signal.reason}_\n\n[Snipe it on Courtyard!](https://courtyard.io/vending-machine/${p.id})`;
+
+        await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            chat_id: tgChatId, 
+            text: msg, 
+            parse_mode: 'Markdown',
+            disable_web_page_preview: true 
+          })
+        }).catch(e => console.error("Telegram error:", e));
+      }
+
+      // SAVE TO DATABASE TO LOCK THE COOLDOWN
+      await fetch(`${SB}/rest/v1/alert_logs`, {
+        method: 'POST',
+        headers: { ...dbH, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify(logsToInsert)
+      }).catch(e => console.error("Supabase alert log error:", e));
     }
 
     const recentPulls = feedData.map(a => {
