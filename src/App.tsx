@@ -193,20 +193,22 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const step = Math.max(1, Math.floor(hist.length/100)); 
   const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
   
-  const rawMn = Math.min(...pts, 0.95); // Force at least slightly below 1 to show break-even
-  const rawMx = Math.max(...pts, 1.05); // Force at least slightly above 1
+  if (pts.length < 2) return null; // Safe fallback to prevent rendering crash
+  
+  const rawMn = Math.min(...pts, 0.95);
+  const rawMx = Math.max(...pts, 1.05);
   const padding = (rawMx - rawMn) * 0.1 || 0.05;
   const mn = rawMn - padding;
   const mx = rawMx + padding;
   const rng = mx - mn;
   
-  // Dynamic coordinates
-  const tx = (i:number) => (i / (pts.length - 1)) * 100; // Percentage width
-  const ty = (v:number) => 100 - (((v - mn) / rng) * 100); // Percentage height
+  // Dynamic coordinates using percentages
+  const tx = (i:number) => (i / (pts.length - 1)) * 100; 
+  const ty = (v:number) => 100 - (((v - mn) / rng) * 100); 
   
-  // Build SVG path using percentages
+  // Build SVG path
   const path = pts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
-  const by = ty(1.0); // Break-even Y position
+  const by = ty(1.0); 
 
   return(
     <div style={{height: "100%", minHeight: 250, width: "100%", position: "relative", overflow: "hidden"}}>
@@ -237,7 +239,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
         <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
       </svg>
 
-      {/* HTML Overlays (Keeps text sharp regardless of SVG stretch) */}
+      {/* HTML Overlays */}
       <div style={{position: "absolute", top: 10, right: 10, color: color, fontSize: 11, fontWeight: 800, ...M}}>{mx.toFixed(3)}x</div>
       <div style={{position: "absolute", bottom: 10, right: 10, color: "rgba(255,255,255,0.3)", fontSize: 11, ...M}}>{mn.toFixed(3)}x</div>
       
@@ -247,7 +249,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
         </div>
       )}
 
-      {/* Live Pulsing Dot at the very end of the line */}
+      {/* Live Pulsing Dot */}
       <div style={{position: "absolute", top: `${ty(pts[pts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)"}}>
          <div style={{width: 8, height: 8, background: color, borderRadius: "50%", boxShadow: `0 0 10px ${color}`}}></div>
          <div style={{width: 8, height: 8, background: color, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
@@ -256,6 +258,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   );
 }
 
+// 🚀 SAFER CSS INJECTION TO PREVENT CRASHES 🚀
 const CSS=`
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -269,6 +272,12 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 
 .ld{display:inline-block;width:6px;height:6px;border-radius:50%;background:#00ff88;animation:lp 2s infinite}
 @keyframes lp{0%,100%{opacity:1}50%{opacity:.25}}
+
+.ticker-wrap{background:#0a0e16;border-bottom:1px solid rgba(255,255,255,.06);height:32px;display:flex;align-items:center;overflow:hidden;flex-shrink:0}
+.ticker-lbl{padding:0 14px;font-size:9px;font-weight:700;color:#00ff88;letter-spacing:2px;font-family:'Space Mono',monospace;border-right:1px solid rgba(255,255,255,.06);height:100%;display:flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap}
+.ticker-track{display:flex;white-space:nowrap;animation:tick 60s linear infinite}
+.ticker-item{display:inline-flex;align-items:center;gap:8px;padding:0 18px;font-size:10px;border-right:1px solid rgba(255,255,255,.04);height:32px;font-family:'Space Mono',monospace;flex-shrink:0}
+@keyframes tick{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 
 .nav{height:48px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:#0a0e16;flex-shrink:0; position: sticky; top: 0; z-index: 50;}
 .hstat{padding:4px 12px;border:1px solid rgba(255,255,255,.07);border-radius:6px;text-align:center;flex-shrink:0;background:rgba(255,255,255,.02)}
@@ -288,16 +297,13 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   background: #0d1220;
   border: 1px solid rgba(255,255,255,0.1);
   color: #fff;
-  padding: 6px 28px 6px 12px;
+  padding: 6px 12px;
   border-radius: 8px;
   font-family: 'Space Mono', monospace;
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
   outline: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='white' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
 }
 .custom-select:focus { border-color: #00ff88; }
 
@@ -307,6 +313,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 
 .pcard{background:#0d1220;border:1px solid rgba(255,255,255,.07);border-radius:14px;cursor:pointer;transition:all .2s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden}
 .pcard:hover{border-color:rgba(255,255,255,.15);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.pcard.sel{border-color:rgba(0,255,136,.4);box-shadow:0 0 0 1px rgba(0,255,136,.15),0 12px 40px rgba(0,0,0,.5)}
 .pcard-top{padding:13px 13px 10px}
 .pcard-bot{border-top:1px solid rgba(255,255,255,.05);padding:10px 13px;background:rgba(0,0,0,.2)}
 .pcard-stripe{position:absolute;top:0;left:0;right:0;height:2px}
@@ -399,7 +406,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .hero-flex-row { flex-direction: column !important; align-items: flex-start !important; gap: 12px; }
   
   .filter-row { justify-content: space-between; padding: 8px; }
-  .custom-select { flex: 1; text-align: center; } /* Stretch selects on mobile */
+  .custom-select { flex: 1; text-align: center; } 
 }
 
 @media(max-width:480px){
@@ -879,7 +886,9 @@ function Dashboard(){
 
   return(
     <div style={{display:"flex",flexDirection:"column",height:"100vh",background:"#060608",color:"#e8edf5"}}>
-      <style>{CSS}</style>
+      {/* 🚀 THE FIX: This forces React to read the CSS as raw HTML instead of escaping it 🚀 */}
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      
       {showUpgrade&&<UpgradeModal onClose={()=>setShowUpgrade(false)}/>}
       <div className="toast-wrap">{toasts.map(t=><Toast key={t.id} msg={t.msg} type={t.type} onClose={()=>removeToast(t.id)}/>)}</div>
       <AlertPanel open={alertsOpen} onClose={()=>setAlertsOpen(false)} packs={data?.packs??[]} alerts={alerts} onToggle={toggleAlert} swStatus={swStatus} onEnableNotifs={enableNotifications} onDisableNotifs={disableNotifications} isSubscribed={isSubscribed} />
@@ -933,7 +942,6 @@ function Dashboard(){
         ))}
       </nav>
 
-      {/* FULL PAGE SCROLLING FIX: Applied overflowY to this entire main area */}
       <div className="mobile-main-area" style={{flex:1,display:"flex",overflowY:"auto",overflowX:"hidden"}}>
         {!sel && (
           <aside style={{width:210,flexShrink:0,borderRight:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",display:"flex",flexDirection:"column",overflow:"hidden",position:"sticky",top:0,height:"100%"}}>
@@ -1010,7 +1018,6 @@ function Dashboard(){
                      })}
                    </div>
 
-                   {/* 🔥 NEW MOBILE FRIENDLY COMPACT FILTERS */}
                    <div className="filter-row">
                      <span style={{fontSize:10,color:"rgba(255,255,255,.4)",...M,marginRight:4}}>{rows.length} packs</span>
                      
@@ -1092,7 +1099,6 @@ function Dashboard(){
                  </div>
                )}
 
-               {/* BUDGET ADVISOR */}
                {data&&view==="budget"&&(!isPro?(
                 <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "radial-gradient(circle at center, rgba(0,255,136,0.03) 0%, rgba(6,6,8,1) 70%)" }}>
             <div style={{ background: "#0a0e16", border: "1px solid #1a2f45", borderRadius: 16, width: "100%", maxWidth: 440, overflow: "hidden" }}>
