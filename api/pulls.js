@@ -132,7 +132,7 @@ export default async function handler(req, res) {
 
   // TELEGRAM BOT SETUP
   const tgToken = process.env.TELEGRAM_BOT_TOKEN;
-  const tgChatId = "6060672513"; // Your direct Chat ID
+  const tgChatId = "6060672513"; // Founder Chat ID
 
   try {
     const dbH = {'apikey':AK,'Authorization':`Bearer ${AK}`};
@@ -226,12 +226,11 @@ export default async function handler(req, res) {
 
       packs.push(packData);
 
-      // --- 🚨 TELEGRAM SNIPER LOGIC 🚨 ---
-      // If it's a BUY/STRONG BUY (Score 5 or 6) AND not on cooldown...
+      // --- 🚨 TELEGRAM LOGIC TRIGGER 🚨 ---
       if (signal.score >= 5 && !cooldownPacks.has(id)) {
         alertsToFire.push(packData);
         logsToInsert.push({
-          pack_id: id, // Actually saving the real pack name now!
+          pack_id: id,
           endpoint: 'telegram_bot',
           ev_ratio: evRatio,
           alert_type: signal.score === 6 ? 'strong_buy' : 'buy',
@@ -240,21 +239,62 @@ export default async function handler(req, res) {
       }
     }
 
-    // FIRE MESSAGES OUT TO TELEGRAM
+    // --- 🚀 NEW SAAS BROADCAST ENGINE 🚀 ---
     if (alertsToFire.length > 0 && tgToken) {
+      
+      // 1. Fetch all users who have linked a Telegram account
+      const usersRes = await fetch(`${SB}/rest/v1/users?select=telegram_chat_id,sub_status&telegram_chat_id=not.is.null`, { headers: dbH });
+      let allUsers = usersRes.ok ? await usersRes.json() : [];
+      if (!Array.isArray(allUsers)) allUsers = [];
+
+      // 2. Separate into Tiers
+      const proUsers = allUsers.filter(u => u.sub_status === 'active');
+      const freeUsers = allUsers.filter(u => u.sub_status !== 'active');
+
+      // (Founder Safety Lock: Always force your ID into the Pro list so you never miss test alerts)
+      if (!proUsers.find(u => u.telegram_chat_id === tgChatId)) {
+        proUsers.push({ telegram_chat_id: tgChatId });
+      }
+
       for (const p of alertsToFire) {
         const msg = `🚨 *PACKPULSE ${p.signal.action.replace(/[^A-Za-z\s]/g, '').trim()} ALERT* 🚨\n\n📦 *${p.name}*\n💰 Pack Price: $${p.price}\n📈 Raw EV: ${p.evRatio.toFixed(2)}x\n💵 Buyback Cash: ${p.buybackEv.toFixed(2)}x\n📊 Tracking ${p.pullCount} verified pulls.\n\n_Engine Notes: ${p.signal.reason}_\n\n[Snipe it on Courtyard!](https://courtyard.io/vending-machine/${p.id})`;
 
-        await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            chat_id: tgChatId, 
-            text: msg, 
-            parse_mode: 'Markdown',
-            disable_web_page_preview: true 
-          })
-        }).catch(e => console.error("Telegram error:", e));
+        // 3. FIRE INSTANT ALERTS TO PRO USERS
+        for (const user of proUsers) {
+          fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: user.telegram_chat_id,
+              text: msg,
+              parse_mode: 'Markdown',
+              disable_web_page_preview: true
+            })
+          }).catch(e => console.error("Telegram error:", e));
+        }
+
+        // 4. SCHEDULE DELAYED FOMO ALERTS FOR FREE/EXPIRED USERS
+        // Formula: (Buyback EV * Pack Price) - Pack Price = Net Profit Missed
+        const missedProfit = (p.buybackEv * p.price) - p.price;
+
+        if (missedProfit > 5 && freeUsers.length > 0) {
+          const fomoMsg = `📉 *You just missed $${missedProfit.toFixed(2)} profit.* \n\n15 minutes ago, our quant engine detected a massive restock on *${p.name}*.\n\nPro users were alerted instantly. By the time you read this, the pool is likely depleted.\n\n⚡️ [Upgrade to Pro to get instant sniper alerts](https://packpulse.app/?upgrade=1)`;
+
+          setTimeout(() => {
+            for (const user of freeUsers) {
+              fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_id: user.telegram_chat_id,
+                  text: fomoMsg,
+                  parse_mode: 'Markdown',
+                  disable_web_page_preview: true
+                })
+              }).catch(e => console.error("Telegram error:", e));
+            }
+          }, 15 * 60 * 1000); // 15 minute delay
+        }
       }
 
       // SAVE TO DATABASE TO LOCK THE COOLDOWN
