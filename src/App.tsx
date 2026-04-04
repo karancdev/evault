@@ -66,7 +66,6 @@ function urlBase64ToUint8Array(b64:string){
 function UpgradeModal({onClose}:{onClose:()=>void}){
   const {user} = useUser();
   const [stats,setStats]   = useState<any>(null);
-  
   const [paddle, setPaddle] = useState<Paddle>();
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
 
@@ -930,7 +929,7 @@ function Dashboard(){
           </aside>
         )}
 
-        <main className="main-content" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+        <main className="main-content-area" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           {isLoading&&(<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
 
           {sel ? (
@@ -940,7 +939,7 @@ function Dashboard(){
                {data&&view==="packs"&&(
                  <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
                    <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
-                     <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
+                     <div className="hero-row" style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
                        <div style={{flex:1}}>
                          <h1 className="hero-title" style={{fontWeight:800,fontSize:28,color:"#fff",lineHeight:1.1,letterSpacing:-0.5,fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
                          <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
@@ -983,7 +982,7 @@ function Dashboard(){
                      <button className={`tb${sort==="price"?" on":""}`} onClick={()=>setSort("price")}>Price ↕</button>
                    </div>
 
-                   <div className="inner-scroll" style={{flex:1,overflowY:"auto"}}>
+                   <div className="inner-scroll-area" style={{flex:1,overflowY:"auto"}}>
                      <div className="pack-grid">
                        {rows.map((pack,idx)=>{
                          const sg=sig(pack.evRatio),d=dec(pack);
@@ -1099,7 +1098,7 @@ function Dashboard(){
             </div>
           </div>
                 ):(
-                 <div className="inner-scroll" style={{flex:1,overflowY:"auto",padding:16}}>
+                 <div className="inner-scroll-area" style={{flex:1,overflowY:"auto",padding:16}}>
                    <h2 style={{fontWeight:800,fontSize:20,color:"#fff",marginBottom:6}}>💰 Budget Advisor</h2>
                    <p style={{fontSize:12,color:"rgba(255,255,255,.3)",lineHeight:1.6,maxWidth:560,marginBottom:16}}>Tell us your budget. We find the best pack ranked by real buyback EV — actual cash after all fees.</p>
                    <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap" as const}}>
@@ -1157,7 +1156,7 @@ function Dashboard(){
 
                {/* FEED */}
                {data&&view==="feed"&&(
-                 <div className="inner-scroll" style={{flex:1,overflowY:"auto",padding:10,display:"flex",flexDirection:"column",gap:6}}>
+                 <div className="inner-scroll-area" style={{flex:1,overflowY:"auto",padding:10,display:"flex",flexDirection:"column",gap:6}}>
                    <div style={{padding:"6px 2px 10px",display:"flex",alignItems:"center",gap:10}}><span style={{fontFamily:"'Syne',sans-serif",fontWeight:800,fontSize:16,color:"#fff"}}>Live Pull Feed</span><span style={{fontSize:9,color:"rgba(255,255,255,.3)",fontFamily:"'Space Mono',monospace"}}>{isPro?`${Math.min(data.recentPulls.length,50)} pulls`:"8 pulls — upgrade for 50"}</span>{!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{marginLeft:"auto",padding:"3px 10px",background:"rgba(0,255,136,.1)",border:"1px solid rgba(0,255,136,.25)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade for 50</button>}</div>
                    {(isPro ? data.recentPulls.slice(0,50) : data.recentPulls.slice(0,8)).map((pull,_pullIdx)=>{
                      const name=pull.buyer??pull.user??"anon"; const fmv=pull.fmv??0; const packId=pull.packId??""; const packObj=data.packs.find(p=>p.id===packId);
@@ -1221,7 +1220,7 @@ function AppRouter(){
   const { openSignIn } = useClerk();
 
   useEffect(() => {
-    const p = newSearchParams(window.location.search);
+    const p = new URLSearchParams(window.location.search);
     if(p.get('checkout')==='success' || p.get('upgrade')==='1' || p.get('app')==='1') {
       setShowApp(true);
     }
