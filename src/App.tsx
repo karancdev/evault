@@ -188,27 +188,30 @@ function useEvHistory(){
   return data;
 }
 
-// 📈 TRADINGVIEW STYLE CHART (Sleek PC height, Y-axis markers)
+// 📈 ADVANCED TRADINGVIEW STYLE CHART (Dual Lines: RAW & BUYBACK)
 function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const M = {fontFamily:"'Space Mono',monospace"};
-  const color = evc(pack.evRatio);
+  const evColor = "#00ff88"; // Green for Raw
+  const bbColor = "#ffd166"; // Yellow/Gold for Buyback
   let hist = histData[pack.id] || [];
 
   if (!hist || hist.length < 2) {
     return (
-      <div style={{height: 200, width: "100%", display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
+      <div style={{height: "100%", minHeight: 250, width: "100%", display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
         <span style={{fontSize:11, color:"rgba(255,255,255,0.3)", ...M}}>Gathering 24h market data...</span>
       </div>
     );
   }
 
   const step = Math.max(1, Math.floor(hist.length/100)); 
-  const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
+  const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1);
+  const evPts = pts.map(p=>p.ev);
+  const bbPts = pts.map(p=>p.buyback);
   
   if (pts.length < 2) return null; 
   
-  const rawMn = Math.min(...pts, 0.95);
-  const rawMx = Math.max(...pts, 1.05);
+  const rawMn = Math.min(...evPts, ...bbPts, 0.95);
+  const rawMx = Math.max(...evPts, ...bbPts, 1.05);
   const padding = (rawMx - rawMn) * 0.1 || 0.05;
   const mn = rawMn - padding;
   const mx = rawMx + padding;
@@ -217,58 +220,69 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const tx = (i:number) => (i / (pts.length - 1)) * 100; 
   const ty = (v:number) => 100 - (((v - mn) / rng) * 100); 
   
-  const path = pts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
+  // Paths for both lines
+  const evPath = evPts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
+  const bbPath = bbPts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
   const by = ty(1.0); 
 
   return(
-    <div style={{height: 200, width: "100%", position: "relative", overflow: "hidden", borderRadius: 8}}>
+    <div style={{height: "100%", width: "100%", position: "relative", overflow: "hidden", borderRadius: 8}}>
       <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
         <defs>
-          <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity=".2"/>
-            <stop offset="100%" stopColor={color} stopOpacity=".0"/>
+          <linearGradient id={`cg-ev-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={evColor} stopOpacity=".2"/>
+            <stop offset="100%" stopColor={evColor} stopOpacity=".0"/>
+          </linearGradient>
+          <linearGradient id={`cg-bb-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={bbColor} stopOpacity=".15"/>
+            <stop offset="100%" stopColor={bbColor} stopOpacity=".0"/>
           </linearGradient>
         </defs>
         
-        {/* Y-Axis TradingView Gridlines + Labels */}
-        {[20, 40, 60, 80].map(p => {
+        {/* TradingView Y-Axis Gridlines + Labels (Right side) */}
+        {[10, 30, 50, 70, 90].map(p => {
            const val = mn + ((100 - p) / 100) * rng;
            return (
              <g key={p}>
-               <line x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.04)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
-               <text x="1" y={p - 2} fill="rgba(255,255,255,0.25)" fontSize="3.5" fontFamily="'Space Mono', monospace" fontWeight="bold">{val.toFixed(2)}x</text>
+               <line x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.05)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
+               <text x="101" y={p + 2} fill="rgba(255,255,255,0.3)" fontSize="4.5" fontFamily="'Space Mono', monospace" fontWeight="bold">{val.toFixed(3)}x</text>
              </g>
            );
         })}
 
-        <path d={path+` L100,100 L0,100 Z`} fill={`url(#cg-${pack.id})`}/>
+        {/* Fill Gradients */}
+        <path d={evPath+` L100,100 L0,100 Z`} fill={`url(#cg-ev-${pack.id})`}/>
+        <path d={bbPath+` L100,100 L0,100 Z`} fill={`url(#cg-bb-${pack.id})`}/>
         
+        {/* Break-even Line */}
         {by > 5 && by < 95 && (
           <g>
-            <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="2,2" vectorEffect="non-scaling-stroke" opacity="0.6"/>
+            <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="3,3" vectorEffect="non-scaling-stroke" opacity="0.6"/>
           </g>
         )}
 
-        <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+        {/* Line Paths */}
+        <path d={evPath} fill="none" stroke={evColor} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+        <path d={bbPath} fill="none" stroke={bbColor} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
       </svg>
 
       {/* Break-even tag right side */}
       {by > 5 && by < 95 && (
-        <div style={{position: "absolute", top: `${by}%`, right: 0, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "2px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px 0 0 4px", ...M}}>
+        <div style={{position: "absolute", top: `${by}%`, right: 0, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "2px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px 0 0 4px", ...M, zIndex: 1}}>
           BE 1.000
         </div>
       )}
 
-      {/* Live Dot */}
-      <div style={{position: "absolute", top: `${ty(pts[pts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)"}}>
-         <div style={{width: 8, height: 8, background: color, borderRadius: "50%", boxShadow: `0 0 10px ${color}`}}></div>
-         <div style={{width: 8, height: 8, background: color, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
+      {/* Live Pings for EV Line */}
+      <div style={{position: "absolute", top: `${ty(evPts[evPts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)", zIndex: 2}}>
+         <div style={{width: 8, height: 8, background: evColor, borderRadius: "50%", boxShadow: `0 0 12px ${evColor}`}}></div>
+         <div style={{width: 8, height: 8, background: evColor, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
       </div>
     </div>
   );
 }
 
-// 🚀 CSS: APPLE DRAWER FIXES, FLUID TEXT, ALIGNMENT 🚀
+// 🚀 CSS: TALL PC CHART, DOMINANT MOBILE CHART, PADDING FIXES 🚀
 const CSS=`
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -277,7 +291,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 
 @keyframes ping {
   0% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(3); opacity: 0; }
+  100% { transform: scale(3.5); opacity: 0; }
 }
 
 .ld{display:inline-block;width:6px;height:6px;border-radius:50%;background:#00ff88;animation:lp 2s infinite}
@@ -328,10 +342,12 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* PC Defaults */
+/* PC Defaults for chart container */
+.pack-chart-container { height: 480px; width: 100%; border-radius: 8px; position: relative; overflow: hidden; padding-right: 25px; box-sizing: content-box;}
+
+/* Other PC Defaults */
 .mobile-nav { display: none; }
 .hide-mobile { display: block; }
-.pack-stat-val { font-size: 28px; line-height: 1.1; }
 .hero-title { font-size: 28px; line-height: 1.1; }
 .mobile-pack-header { padding: 16px 24px; border-bottom: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 16px; position: sticky; top: 0; background: rgba(6,6,8,0.9); backdrop-filter: blur(10px); z-index: 10; }
 .cat-row { display:flex; align-items:center; gap:6px; padding:7px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; }
@@ -385,13 +401,17 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .pack-stat-boxes { grid-template-columns: 1fr 1fr !important; }
   
   /* GATHERING DATA fluid text fix */
-  .pack-stat-val { font-size: 18px !important; word-wrap: break-word; hyphens: auto; }
+  .pack-stat-val { font-size: clamp(14px, 4.5vw, 20px) !important; word-wrap: break-word; hyphens: auto; line-height: 1.1; }
   
   /* Budget 2x2 grid fix */
   .budget-grid-4 { grid-template-columns: 1fr 1fr !important; }
   
-  /* Evidence cards stretch fix */
-  .pull-grid { grid-template-columns: 1fr !important; gap: 8px !important; }
+  /* Evidence cards padding/cut fix */
+  .inner-scroll-area { padding: 16px !important; }
+  .pull-grid { grid-template-columns: 1fr !important; gap: 8px !important; padding: 0 !important; }
+
+  /* Mobile chart height - not "too small" but dominant */
+  .pack-chart-container { height: 260px !important; }
 }
 `;
 
@@ -526,8 +546,8 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           <div className="pack-stat-boxes" style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
             <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>SIGNAL</div>
-              {/* Dynamic Font Class to stop GATHERING DATA overflow */}
-              <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M, lineHeight:1.1}}>{d.action}</div>
+              {/* Fluid font scaling for Gathering Data */}
+              <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M}}>{d.action}</div>
               <div style={{fontSize:11, color:d.c, opacity:0.8, marginTop:8}}>{d.reason}</div>
             </div>
             <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
@@ -547,12 +567,19 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
             </div>
           </div>
 
-          <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, width: "100%"}}>
-            <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12}}>
+          <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:"20px 20px 20px 0", width: "100%", boxSizing: 'border-box', overflow: 'hidden'}}>
+            <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12, paddingLeft: 20}}>
               <h3 style={{fontSize:14, fontWeight:800, color:"#fff", margin:0, ...M}}>CALIBRATED EV TREND (24H)</h3>
+              {/* PC Legend (Green = Raw | Yellow = Buyback) */}
+              <div className="hide-mobile" style={{display:'flex', gap: 12, fontSize: 9, ...M, fontWeight: 700}}>
+                <div style={{display:'flex', alignItems:'center', gap: 5, color: "#00ff88"}}> <div style={{width: 6, height: 6, background: "#00ff88", borderRadius: '50%'}}/> RAW EV </div>
+                <div style={{display:'flex', alignItems:'center', gap: 5, color: "#ffd166"}}> <div style={{width: 6, height: 6, background: "#ffd166", borderRadius: '50%'}}/> BUYBACK EV </div>
+              </div>
             </div>
-            {/* Short PC Chart Width Fix */}
-            <EVChart pack={p} histData={histData} />
+            {/* Chart height handled by className for media query toggling */}
+            <div className="pack-chart-container">
+              <EVChart pack={p} histData={histData} />
+            </div>
           </div>
 
           <div style={{display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(300px, 1fr))", gap:16}}>
@@ -614,6 +641,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           
           <div>
              <h3 style={{fontSize:18, fontWeight:800, color:"#fff", margin:"0 0 16px 0"}}>Recent Pull Evidence</h3>
+             {/* Evidence cards cut/padding fix applied via standard .pull-grid padding reset on mobile in CSS section */}
              <div className="pull-grid">
                 {packPulls.map((pull: any, i:number) => {
                   const tier = getTier(pull.fmv, p.price);
@@ -721,6 +749,7 @@ function Dashboard(){
     if(!("serviceWorker" in navigator)||!("PushManager" in window)){setSwStatus("unsupported");return;}
     navigator.serviceWorker.register("/sw.js").then(async reg=>{
       const p=Notification.permission;
+      setSwStatus("denied");
       setSwStatus(p==="granted"?"granted":p==="denied"?"denied":"unknown");
       if(p!=="granted") return;
       const existingSub=await reg.pushManager.getSubscription();
@@ -897,9 +926,9 @@ function Dashboard(){
           <span className="ld" style={{width:5,height:5}}/><span style={{fontSize:8,color:"#00ff88",fontWeight:700,letterSpacing:1,...M}}>{data?.isLive?"LIVE":"SAMPLE"} · {cd}s</span>
         </div>
         {data&&[
-          {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,c:"#00ff88"},
-          {l:"AVG EV",v:$x(data.avgEV),c:data.avgEV>=1?"#00ff88":"#ff3860"},
-          {l:"PULLS",v:`${data.totalPulls}`,c:"#fff"},
+          {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,s:"above break-even",vc:"#00ff88"},
+          {l:"AVG EV",v:$x(data.avgEV),s:data.avgEV>=1?"Market healthy":"Below EV",vc:data.avgEV>=1?"#00ff88":"#ff3860"},
+          {l:"PULLS Tracked",v:`${data.totalPulls}`,s:data.isLive?"live data":"sample",vc:"#fff"},
         ].map(s=>(
           <div key={s.l} className="hstat">
             <div className="hstat-l">{s.l}</div>
@@ -982,7 +1011,7 @@ function Dashboard(){
                      <div className="hero-stats-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
                        {[
                          {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,s:"above break-even",vc:"#00ff88"},
-                         {l:"BEST EV NOW",v:$x(best?.evRatio??0),s:isPro ? (best?.name ?? "—") : "HIDDEN ALPHA PACK",vc:"#00ff88"},
+                         {l:"BEST EV NOW",v:$x(verifiedPacks[0]?.evRatio??0),s:isPro ? (verifiedPacks[0]?.name ?? "—") : "HIDDEN ALPHA PACK",vc:"#00ff88"},
                          {l:"PULLS TRACKED",v:`${data.totalPulls}`,s:data.isLive?"live data":"sample",vc:"#fff"},
                          {l:"MARKET AVG EV",v:$x(data.avgEV),s:data.avgEV>=1?"Market healthy":"Below EV",vc:data.avgEV>=1?"#00ff88":"#ff3860"},
                        ].map(s=>(
@@ -1097,7 +1126,7 @@ function Dashboard(){
                     </div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div style={{ fontSize: 9, color: "#ff3860", fontWeight: 700, ...M }}>79/100 Spots Claimed</div>
+                    <div style={{ fontSize: 9, color: "#ff3860", fontWeight: 700, ...M }}> spots Claimed</div>
                     <div style={{ height: 4, width: 120, background: "#1a2f45", borderRadius: 2, marginTop: 6, overflow: "hidden" }}>
                       <div style={{ height: "100%", width: "79%", background: "#00ff88" }} />
                     </div>
