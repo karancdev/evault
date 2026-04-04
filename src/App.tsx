@@ -188,7 +188,7 @@ function useEvHistory(){
   return data;
 }
 
-// 🔥 UPGRADED PULLD.IO STYLE CHART (Responsive) 🔥
+// 📈 TRADINGVIEW STYLE CHART (Sleek PC height, Y-axis markers)
 function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const M = {fontFamily:"'Space Mono',monospace"};
   const color = evc(pack.evRatio);
@@ -196,7 +196,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
 
   if (!hist || hist.length < 2) {
     return (
-      <div style={{height: "100%", minHeight: 280, display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
+      <div style={{height: 200, width: "100%", display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
         <span style={{fontSize:11, color:"rgba(255,255,255,0.3)", ...M}}>Gathering 24h market data...</span>
       </div>
     );
@@ -214,7 +214,6 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const mx = rawMx + padding;
   const rng = mx - mn;
   
-  // Percentage-based scaling
   const tx = (i:number) => (i / (pts.length - 1)) * 100; 
   const ty = (v:number) => 100 - (((v - mn) / rng) * 100); 
   
@@ -222,7 +221,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const by = ty(1.0); 
 
   return(
-    <div style={{height: "100%", minHeight: 280, width: "100%", position: "relative", overflow: "hidden", borderRadius: 8}}>
+    <div style={{height: 200, width: "100%", position: "relative", overflow: "hidden", borderRadius: 8}}>
       <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
         <defs>
           <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
@@ -231,30 +230,36 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
           </linearGradient>
         </defs>
         
-        {[20, 40, 60, 80].map(p => (
-           <line key={p} x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.03)" strokeWidth="1" vectorEffect="non-scaling-stroke"/>
-        ))}
+        {/* Y-Axis TradingView Gridlines + Labels */}
+        {[20, 40, 60, 80].map(p => {
+           const val = mn + ((100 - p) / 100) * rng;
+           return (
+             <g key={p}>
+               <line x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.04)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
+               <text x="1" y={p - 2} fill="rgba(255,255,255,0.25)" fontSize="3.5" fontFamily="'Space Mono', monospace" fontWeight="bold">{val.toFixed(2)}x</text>
+             </g>
+           );
+        })}
 
         <path d={path+` L100,100 L0,100 Z`} fill={`url(#cg-${pack.id})`}/>
         
         {by > 5 && by < 95 && (
           <g>
-            <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="4,4" vectorEffect="non-scaling-stroke" opacity="0.6"/>
+            <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="2,2" vectorEffect="non-scaling-stroke" opacity="0.6"/>
           </g>
         )}
 
         <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
       </svg>
 
-      <div style={{position: "absolute", top: 10, right: 8, color: color, fontSize: 11, fontWeight: 800, ...M}}>{mx.toFixed(3)}x</div>
-      <div style={{position: "absolute", bottom: 10, right: 8, color: "rgba(255,255,255,0.3)", fontSize: 11, ...M}}>{mn.toFixed(3)}x</div>
-      
+      {/* Break-even tag right side */}
       {by > 5 && by < 95 && (
         <div style={{position: "absolute", top: `${by}%`, right: 0, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "2px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px 0 0 4px", ...M}}>
-          Break-even 1.000
+          BE 1.000
         </div>
       )}
 
+      {/* Live Dot */}
       <div style={{position: "absolute", top: `${ty(pts[pts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)"}}>
          <div style={{width: 8, height: 8, background: color, borderRadius: "50%", boxShadow: `0 0 10px ${color}`}}></div>
          <div style={{width: 8, height: 8, background: color, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
@@ -263,7 +268,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   );
 }
 
-// 🚀 CSS REVERTED TO ORIGINAL FOR PC, SAFE FIXES ONLY FOR MOBILE 🚀
+// 🚀 CSS: APPLE DRAWER FIXES, FLUID TEXT, ALIGNMENT 🚀
 const CSS=`
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -293,11 +298,11 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .sb-btn:hover{color:rgba(255,255,255,.75);background:rgba(255,255,255,.03)}
 .sb-btn.on{color:#e8edf5;border-left-color:#00ff88;background:rgba(0,255,136,.04)}
 
-.cat-tab{padding:5px 13px;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:transparent;color:rgba(255,255,255,.35);font-family:'Space Mono',monospace;transition:all .15s;white-space:nowrap;letter-spacing:.02em}
+.cat-tab{padding:5px 13px;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:transparent;color:rgba(255,255,255,.35);font-family:'Space Mono',monospace;transition:all .15s;white-space:nowrap;letter-spacing:.02em;flex-shrink:0;}
 .cat-tab:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.15)}
 .cat-tab.on{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.35);color:#00ff88}
 
-.tb{background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:4px 10px;font-size:9px;color:rgba(255,255,255,.35);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;font-weight:700;letter-spacing:.05em}
+.tb{background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:4px 10px;font-size:9px;color:rgba(255,255,255,.35);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;font-weight:700;letter-spacing:.05em;flex-shrink:0;}
 .tb:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.18)}
 .tb.on{color:#00ff88;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.07)}
 
@@ -312,12 +317,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .pcard-bot{border-top:1px solid rgba(255,255,255,.05);padding:10px 13px;background:rgba(0,0,0,.2)}
 .pcard-stripe{position:absolute;top:0;left:0;right:0;height:2px}
 
-.bell{all:unset;cursor:pointer;width:28px;height:28px;border:1px solid rgba(255,255,255,.08);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;transition:all .15s}
-.bell:hover{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.04)}
-.bell.on{border-color:rgba(255,209,102,.5);background:rgba(255,209,102,.08);animation:ap 2s infinite}
-@keyframes ap{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.3)}70%{box-shadow:0 0 0 5px rgba(255,209,102,0)}}
-
-.feed-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start;background:#0d1220;transition:background .15s}
+.feed-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start;background:#0d1220;transition:background .15s; box-sizing:border-box; max-width: 100%;}
 .feed-card:hover{background:#111827}
 
 .b-btn{padding:6px 16px;border:1px solid rgba(255,255,255,.08);border-radius:20px;font-size:11px;cursor:pointer;background:transparent;color:rgba(255,255,255,.4);font-family:'Space Mono',monospace;transition:all .15s;font-weight:700}
@@ -328,11 +328,20 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
+/* PC Defaults */
 .mobile-nav { display: none; }
+.hide-mobile { display: block; }
+.pack-stat-val { font-size: 28px; line-height: 1.1; }
+.hero-title { font-size: 28px; line-height: 1.1; }
+.mobile-pack-header { padding: 16px 24px; border-bottom: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 16px; position: sticky; top: 0; background: rgba(6,6,8,0.9); backdrop-filter: blur(10px); z-index: 10; }
+.cat-row { display:flex; align-items:center; gap:6px; padding:7px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; }
+.filter-row { display:flex; align-items:center; gap:4px; padding:5px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; flex-wrap:wrap; }
+.budget-grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:10px; }
+.pull-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
 
 /* 📱 MOBILE FIXES ONLY! DOES NOT AFFECT PC! 📱 */
 @media(max-width:768px){
-  /* Enable full page scroll */
+  /* Un-freeze scrolling */
   .mobile-main-area { display: block !important; overflow-y: auto !important; padding-bottom: 70px; }
   .main-content-area { display: block !important; overflow: visible !important; }
   .inner-scroll-area { overflow-y: visible !important; }
@@ -356,21 +365,33 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .mobile-nav-btn.on { color: #00ff88; }
   .mobile-nav-btn span { font-size: 16px; }
 
-  /* Hero Section */
-  .hero-title { font-size: 22px !important; white-space: normal !important; line-height: 1.2 !important; }
-  .hero-stats-grid { display: flex !important; overflow-x: auto; padding-bottom: 8px; }
+  /* Hero Section scaling */
+  .hero-title { font-size: clamp(22px, 6vw, 26px) !important; white-space: normal !important; line-height: 1.1 !important; }
+  .hero-stats-grid { display: flex !important; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; scrollbar-width: none;}
+  .hero-stats-grid::-webkit-scrollbar { display: none; }
   .hero-stats-grid > div { min-width: 140px; flex-shrink: 0; }
   
-  /* Filter bar wrap */
-  .filter-row { flex-wrap: wrap !important; height: auto !important; padding-bottom: 10px !important; gap: 8px !important; }
+  /* Apple Drawer Style Filters */
+  .cat-row, .filter-row { flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 10px !important; }
+  .cat-row::-webkit-scrollbar, .filter-row::-webkit-scrollbar { display: none; }
 
   /* Pack Grid */
   .pack-grid { grid-template-columns: 1fr; gap: 8px; padding: 8px; } 
   .ticker-wrap { display: none; } 
   
   /* Pack Page Fixes */
+  .hide-mobile { display: none !important; }
+  .mobile-pack-header { padding: 12px 14px !important; gap: 10px !important; }
   .pack-stat-boxes { grid-template-columns: 1fr 1fr !important; }
-  .pack-stat-val { font-size: 18px !important; } /* Stops words from breaking boxes */
+  
+  /* GATHERING DATA fluid text fix */
+  .pack-stat-val { font-size: 18px !important; word-wrap: break-word; hyphens: auto; }
+  
+  /* Budget 2x2 grid fix */
+  .budget-grid-4 { grid-template-columns: 1fr 1fr !important; }
+  
+  /* Evidence cards stretch fix */
+  .pull-grid { grid-template-columns: 1fr !important; gap: 8px !important; }
 }
 `;
 
@@ -481,15 +502,16 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
 
   return (
     <div className="si" style={{flex:1, display:"flex", flexDirection:"column", overflowY:"auto", background:"#060608"}}>
-      <div style={{padding:"16px 24px", borderBottom:"1px solid rgba(255,255,255,.07)", display:"flex", alignItems:"center", gap:16, position:"sticky", top:0, background:"rgba(6,6,8,0.9)", backdropFilter:"blur(10px)", zIndex:10}}>
-        <button onClick={onClose} style={{padding:"8px 16px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12}}>← Back</button>
-        <img src={packImg(p.id)} alt="" style={{width:32, height:46, objectFit:"contain"}} />
-        <div style={{flex:1}}>
-          <h1 style={{fontSize:22, fontWeight:800, color:"#fff", margin:0, lineHeight:1}}>{p.name}</h1>
-          <p style={{fontSize:11, color:"rgba(255,255,255,.4)", ...M, marginTop:4}}>${p.price} / pack · {p.pullCount??0} pulls tracked</p>
+      {/* 📱 ALIGNED MOBILE & PC HEADER 📱 */}
+      <div className="mobile-pack-header">
+        <button onClick={onClose} style={{padding:"8px 12px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12, flexShrink:0}}>← Back</button>
+        <img src={packImg(p.id)} alt="" className="hide-mobile" style={{width:32, height:46, objectFit:"contain"}} />
+        <div style={{flex:1, minWidth:0}}>
+          <h1 style={{fontSize:20, fontWeight:800, color:"#fff", margin:0, lineHeight:1.1, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>{p.name}</h1>
+          <p style={{fontSize:11, color:"rgba(255,255,255,.4)", ...M, marginTop:4, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>${p.price} / pack · {p.pullCount??0} pulls tracked</p>
         </div>
-        <button onClick={()=>onToggleAlert(p.id)} style={{padding:"8px 16px", background:hasAlert?"rgba(255,209,102,.1)":"rgba(255,255,255,.05)", border:`1px solid ${hasAlert?"rgba(255,209,102,.3)":"rgba(255,255,255,.1)"}`, borderRadius:8, color:hasAlert?"#ffd166":"#fff", cursor:"pointer", ...M, fontSize:12}}>
-          {hasAlert ? "🔔 Alerts On" : "🔕 Set Alert"}
+        <button onClick={()=>onToggleAlert(p.id)} style={{padding:"8px 12px", background:hasAlert?"rgba(255,209,102,.1)":"rgba(255,255,255,.05)", border:`1px solid ${hasAlert?"rgba(255,209,102,.3)":"rgba(255,255,255,.1)"}`, borderRadius:8, color:hasAlert?"#ffd166":"#fff", cursor:"pointer", ...M, fontSize:12, flexShrink:0}}>
+          {hasAlert ? "🔔 On" : "🔕 Alert"}
         </button>
       </div>
 
@@ -499,35 +521,37 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           <button onClick={onUpgrade} style={{padding:"14px 24px",background:"#00ff88",border:"none",borderRadius:8,fontWeight:800,fontSize:14,color:"#000",cursor:"pointer"}}>⚡ Unlock Pro Access</button>
         </div>
       ) : (
-        <div style={{padding:"24px", maxWidth:1400, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:24}}>
+        <div style={{padding:"24px", maxWidth:1400, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:20}}>
           
           <div className="pack-stat-boxes" style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
-            <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20}}>
+            <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>SIGNAL</div>
-              <div className="pack-stat-val" style={{fontSize:24, fontWeight:800, color:d.c, ...M}}>{d.action}</div>
+              {/* Dynamic Font Class to stop GATHERING DATA overflow */}
+              <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M, lineHeight:1.1}}>{d.action}</div>
               <div style={{fontSize:11, color:d.c, opacity:0.8, marginTop:8}}>{d.reason}</div>
             </div>
-            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20}}>
+            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
               <div style={{fontSize:10, color:"#ffd166", ...M, marginBottom:6}}>CALIBRATED BUYBACK EV ★</div>
-              <div className="pack-stat-val" style={{fontSize:28, fontWeight:800, color:bbC, ...M}}>{$x(p.buybackEv)}</div>
+              <div className="pack-stat-val" style={{fontWeight:800, color:bbC, ...M}}>{$x(p.buybackEv)}</div>
               <div style={{fontSize:11, color:"rgba(255,255,255,.5)", marginTop:6}}>Actual Cash: {$f(cashOut)}</div>
             </div>
-            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20}}>
+            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>CALIBRATED FMV EV</div>
-              <div className="pack-stat-val" style={{fontSize:28, fontWeight:800, color:evColor2, ...M}}>{$x(p.evRatio)}</div>
+              <div className="pack-stat-val" style={{fontWeight:800, color:evColor2, ...M}}>{$x(p.evRatio)}</div>
               <div style={{fontSize:11, color:"rgba(255,255,255,.5)", marginTop:6}}>Market Value: {$f(p.calEv ?? p.calibratedEv ?? 0)}</div>
             </div>
-            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20}}>
+            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>WIN RATE</div>
-              <div className="pack-stat-val" style={{fontSize:28, fontWeight:800, color:p.winRate>=0.5?"#00ff88":"#fff", ...M}}>{$p(p.winRate)}</div>
+              <div className="pack-stat-val" style={{fontWeight:800, color:p.winRate>=0.5?"#00ff88":"#fff", ...M}}>{$p(p.winRate)}</div>
               <div style={{fontSize:11, color:"rgba(255,255,255,.5)", marginTop:6}}>{p.pullCount ?? p.totalPulls ?? 0} pulls tracked</div>
             </div>
           </div>
 
           <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, width: "100%"}}>
-            <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16}}>
+            <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12}}>
               <h3 style={{fontSize:14, fontWeight:800, color:"#fff", margin:0, ...M}}>CALIBRATED EV TREND (24H)</h3>
             </div>
+            {/* Short PC Chart Width Fix */}
             <EVChart pack={p} histData={histData} />
           </div>
 
@@ -590,13 +614,13 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           
           <div>
              <h3 style={{fontSize:18, fontWeight:800, color:"#fff", margin:"0 0 16px 0"}}>Recent Pull Evidence</h3>
-             <div style={{display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(350px, 1fr))", gap:12}}>
+             <div className="pull-grid">
                 {packPulls.map((pull: any, i:number) => {
                   const tier = getTier(pull.fmv, p.price);
                   const timeStr = pull.txTime || pull.timestamp;
                   
                   return (
-                    <div key={`${pull.id}-${i}`} style={{background:"#0a0e16", border:"1px solid rgba(255,255,255,.05)", borderRadius:8, padding:12, display:"flex", gap:16, alignItems:"center"}}>
+                    <div key={`${pull.id}-${i}`} style={{background:"#0a0e16", border:"1px solid rgba(255,255,255,.05)", borderRadius:8, padding:12, display:"flex", gap:16, alignItems:"center", boxSizing:'border-box'}}>
                       <img src={pull.image || packImg(p.id)} alt="" style={{width:48, height:66, objectFit:"contain", borderRadius:4, background:"#060608"}} onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}} />
                       <div style={{flex:1, minWidth:0}}>
                         <div style={{fontSize:13, fontWeight:700, color:"#fff", marginBottom:6, lineHeight:1.2, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap"}}>{pull.title || "Mystery Card"}</div>
@@ -659,6 +683,7 @@ function Dashboard(){
   const {user, isLoaded:authLoaded} = useUser();
   const {openSignIn} = useClerk();
   const isPro = !!(user?.publicMetadata?.plan && user.publicMetadata.plan !== 'free');
+  const telegramLink = user ? `https://t.me/PackPulseAlerts_bot?start=${user.id}` : `https://t.me/PackPulseAlerts_bot`;
   
   const [sort,setSort]         =useState<"ev"|"bb"|"decision"|"price">("decision");
   const [showUpgrade,setShowUpgrade] = useState(false);
@@ -923,7 +948,11 @@ function Dashboard(){
               );
             })}
 
-            <div style={{marginTop:"auto",padding:10,borderTop:"1px solid rgba(255,255,255,.07)"}}>
+            {/* TELEGRAM DESKTOP LINK */}
+            <a href={telegramLink} target="_blank" rel="noreferrer" className="sb-btn" style={{color:"#4f8fff", marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,.07)', textDecoration: 'none'}}>
+              <span style={{flexShrink:0}}>📲</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1}}>Telegram Sniper [FREE]</span>
+            </a>
+            <div style={{padding:10, borderTop:"1px solid rgba(255,255,255,.07)"}}>
               <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",gap:6,fontSize:10,color:"rgba(255,255,255,.3)",textDecoration:"none"}}>🔗 Open Courtyard.io</a>
             </div>
           </aside>
@@ -941,10 +970,14 @@ function Dashboard(){
                    <div style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
                      <div className="hero-row" style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
                        <div style={{flex:1}}>
-                         <h1 className="hero-title" style={{fontWeight:800,fontSize:28,color:"#fff",lineHeight:1.1,letterSpacing:-0.5,fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
+                         <h1 className="hero-title" style={{fontWeight:800,color:"#fff",fontFamily:"'Syne',sans-serif", margin:0}}>Stop buying packs blind.</h1>
                          <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
                        </div>
-                       {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",flexShrink:0}}>Rip a Pack ↗</a>}
+                       <div style={{display:'flex', gap: 8, flexShrink:0}}>
+                         {/* 📲 HIGH VISIBILITY TELEGRAM BUTTON */}
+                         {!isPro && <a href={telegramLink} target="_blank" rel="noreferrer" className="hide-mobile" style={{padding:"10px 16px",background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",gap:6}}>📲 Telegram Alerts</a>}
+                         {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",flexShrink:0,display:"flex",alignItems:"center"}}>Rip a Pack ↗</a>}
+                       </div>
                      </div>
                      <div className="hero-stats-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
                        {[
@@ -963,19 +996,19 @@ function Dashboard(){
                      </div>
                    </div>
 
-                   <div style={{display:"flex",alignItems:"center",gap:6,padding:"7px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,overflowX:"auto" as const}}>
+                   <div className="cat-row">
                      {cats.map(c=>{
                        const packs=data?(c==="all"?data.packs:data.packs.filter(p=>p.category===c)):[];
                        return <button key={c} className={`cat-tab${tab===c?" on":""}`} onClick={()=>setTab(c)}>{c==="all"?`All ${data?.packs.length??0}`:catLabel(c)} {c!=="all"&&<span style={{opacity:.5}}>{packs.length}</span>}</button>;
                      })}
                    </div>
 
-                   <div className="filter-row" style={{display:"flex",alignItems:"center",gap:4,padding:"5px 12px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0,flexWrap:"wrap" as const}}>
-                     <span style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginRight:4}}>{rows.length} packs</span>
+                   <div className="filter-row">
+                     <span style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginRight:4, flexShrink:0}}>{rows.length} packs</span>
                      <button className={`tb${flt==="all"?" on":""}`} onClick={()=>setFlt("all")}>All</button>
                      <button className={`tb${flt==="pos"?" on":""}`} onClick={()=>setFlt("pos")}>+EV Only</button>
                      <button className={`tb${flt==="neg"?" on":""}`} onClick={()=>setFlt("neg")}>−EV Only</button>
-                     <span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:8,...M}}>SORT BY</span>
+                     <span style={{fontSize:8,color:"rgba(255,255,255,.3)",marginLeft:8,...M, flexShrink:0}}>SORT BY</span>
                      <button className={`tb${sort==="decision"?" on":""}`} onClick={()=>setSort("decision")}>🎯 Recommended ↕</button>
                      <button className={`tb${sort==="ev"?" on":""}`} onClick={()=>setSort("ev")}>Highest EV ↕</button>
                      <button className={`tb${sort==="bb"?" on":""}`} onClick={()=>setSort("bb")}>Buyback EV ↕</button>
@@ -1115,20 +1148,20 @@ function Dashboard(){
                        <div key={b} style={{background:"#0d1220",border:"1px solid rgba(255,255,255,.07)",borderRadius:12,padding:16,marginBottom:12}}>
                          <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
                            <div style={{fontSize:26,fontWeight:800,color:"#00ff88",...M}}>${b}</div>
-                           <div style={{flex:1}}>
+                           <div style={{flex:1, minWidth:0}}>
                              <div style={{fontSize:9,color:"rgba(255,255,255,.3)",...M,marginBottom:2}}>BEST PICK FOR THIS BUDGET</div>
-                             <div style={{fontWeight:800,fontSize:16,color:"#fff"}}>{top.name}</div>
+                             <div style={{fontWeight:800,fontSize:16,color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap"}}>{top.name}</div>
                            </div>
                            <div style={{display:"flex",flexDirection:"column" as const,alignItems:"flex-end" as const,gap:5}}>
                              <span style={{fontWeight:800,fontSize:13,color:d.c,...M}}>{d.action}</span>
                              <span className="sig-badge" style={{color:sg.c,background:sg.bg,borderColor:sg.bd}}>{sg.label}</span>
                            </div>
                          </div>
-                         <div style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:8, marginBottom:10}}>
+                         <div className="budget-grid-4">
                            {[["CALIBRATED EV",$x(top.evRatio),top.evRatio>=1?"#00ff88":"#ff3860"],["BUYBACK EV",$x(top.buybackEv),top.buybackEv>=1?"#00ff88":"#ff3860"],["CASH OUT",$f(safeN(top.calEv??top.avgFmv)*0.846),top.buybackEv>=1?"#00ff88":"#ff3860"],["WIN RATE",$p(top.winRate),top.winRate>=.5?"#00ff88":"#3a5068"]].map(([l,v,c])=>
-                             <div key={l as string} style={{background:"#060608",borderRadius:7,padding:"8px 10px",border:"1px solid rgba(255,255,255,.07)"}}>
+                             <div key={l as string} style={{background:"#060608",borderRadius:7,padding:"8px 10px",border:"1px solid rgba(255,255,255,.07)", minWidth:0}}>
                                <div style={{fontSize:7,color:"rgba(255,255,255,.3)",...M,marginBottom:3}}>{l}</div>
-                               <div style={{fontWeight:800,fontSize:16,color:c as string,...M}}>{v}</div>
+                               <div className="budget-card-val" style={{fontWeight:800,fontSize:16,color:c as string,...M, wordBreak:'break-word'}}>{v}</div>
                              </div>
                            )}
                          </div>
