@@ -86,20 +86,10 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
     if(!user || !paddle) return;
     
     paddle.Checkout.open({
-      settings: {
-        displayMode: 'overlay',
-        theme: 'dark',
-      },
-      items: [{
-        priceId: import.meta.env.VITE_PADDLE_PRICE_ID,
-        quantity: 1,
-      }],
-      customer: {
-        email: user.primaryEmailAddress?.emailAddress,
-      },
-      customData: {
-        clerkUserId: user.id, 
-      },
+      settings: { displayMode: 'overlay', theme: 'dark' },
+      items: [{ priceId: import.meta.env.VITE_PADDLE_PRICE_ID, quantity: 1 }],
+      customer: { email: user.primaryEmailAddress?.emailAddress },
+      customData: { clerkUserId: user.id },
     });
   };
 
@@ -134,7 +124,7 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
           </div>
           <div style={{marginBottom:8}}>
             <div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:6,...M}}>
-              <span style={{color:"rgba(255,255,255,.6)"}}><strong style={{color:"#fff"}}>{filled}/100</strong> Early Access Spots Claimed</span>
+              <span style={{color:"rgba(255,255,255,.6)"}}><strong style={{color:"#fff"}}>{filled}/100</strong> Claimed</span>
               <span style={{color:"#ffd166",fontWeight:700}}>Only {remaining} left</span>
             </div>
             <div style={{height:6,background:"#1a2f45",borderRadius:3,overflow:"hidden"}}>
@@ -167,7 +157,6 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
               <button style={{width:"100%",padding:"14px",background:"#00ff88",color:"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:"pointer",...M}}>Sign In to Upgrade →</button>
             </SignInButton>
           )}
-          <div style={{display:"flex",justifyContent:"center",gap:16,fontSize:10,color:"rgba(255,255,255,.3)",...M, marginTop:12}}><span>✓ Cancel anytime</span><span>✓ Secure via Paddle</span></div>
         </div>
       </div>
     </div>
@@ -188,30 +177,27 @@ function useEvHistory(){
   return data;
 }
 
-// 📈 ADVANCED TRADINGVIEW STYLE CHART (Dual Lines: RAW & BUYBACK)
+// 📈 PULLD.IO STYLE TRADING TERMINAL CHART 📈
 function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const M = {fontFamily:"'Space Mono',monospace"};
-  const evColor = "#00ff88"; // Green for Raw
-  const bbColor = "#ffd166"; // Yellow/Gold for Buyback
+  const color = evc(pack.evRatio);
   let hist = histData[pack.id] || [];
 
   if (!hist || hist.length < 2) {
     return (
-      <div style={{height: "100%", minHeight: 250, width: "100%", display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)", borderRadius:8}}>
+      <div className="pack-chart-container" style={{display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)"}}>
         <span style={{fontSize:11, color:"rgba(255,255,255,0.3)", ...M}}>Gathering 24h market data...</span>
       </div>
     );
   }
 
   const step = Math.max(1, Math.floor(hist.length/100)); 
-  const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1);
-  const evPts = pts.map(p=>p.ev);
-  const bbPts = pts.map(p=>p.buyback);
+  const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1).map(p=>p.ev);
   
   if (pts.length < 2) return null; 
   
-  const rawMn = Math.min(...evPts, ...bbPts, 0.95);
-  const rawMx = Math.max(...evPts, ...bbPts, 1.05);
+  const rawMn = Math.min(...pts, 0.95);
+  const rawMx = Math.max(...pts, 1.05);
   const padding = (rawMx - rawMn) * 0.1 || 0.05;
   const mn = rawMn - padding;
   const mx = rawMx + padding;
@@ -220,69 +206,60 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const tx = (i:number) => (i / (pts.length - 1)) * 100; 
   const ty = (v:number) => 100 - (((v - mn) / rng) * 100); 
   
-  // Paths for both lines
-  const evPath = evPts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
-  const bbPath = bbPts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
+  const path = pts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
   const by = ty(1.0); 
 
   return(
-    <div style={{height: "100%", width: "100%", position: "relative", overflow: "hidden", borderRadius: 8}}>
-      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
+    <div className="pack-chart-container">
+      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible", background:"#0a0e16"}}>
         <defs>
-          <linearGradient id={`cg-ev-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={evColor} stopOpacity=".2"/>
-            <stop offset="100%" stopColor={evColor} stopOpacity=".0"/>
-          </linearGradient>
-          <linearGradient id={`cg-bb-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={bbColor} stopOpacity=".15"/>
-            <stop offset="100%" stopColor={bbColor} stopOpacity=".0"/>
+          <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity=".25"/>
+            <stop offset="100%" stopColor={color} stopOpacity=".0"/>
           </linearGradient>
         </defs>
         
-        {/* TradingView Y-Axis Gridlines + Labels (Right side) */}
-        {[10, 30, 50, 70, 90].map(p => {
+        {/* Full TradingView Grid (Vertical + Horizontal) */}
+        {[20, 40, 60, 80].map(p => {
            const val = mn + ((100 - p) / 100) * rng;
            return (
-             <g key={p}>
+             <g key={`y-${p}`}>
                <line x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.05)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
-               <text x="101" y={p + 2} fill="rgba(255,255,255,0.3)" fontSize="4.5" fontFamily="'Space Mono', monospace" fontWeight="bold">{val.toFixed(3)}x</text>
+               <text x="101" y={p + 1.5} fill="rgba(255,255,255,0.4)" fontSize="4" fontFamily="'Space Mono', monospace">{val.toFixed(3)}</text>
              </g>
            );
         })}
+        {[25, 50, 75].map(p => (
+             <line key={`x-${p}`} x1={p} y1="0" x2={p} y2="100" stroke="rgba(255,255,255,.03)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
+        ))}
 
-        {/* Fill Gradients */}
-        <path d={evPath+` L100,100 L0,100 Z`} fill={`url(#cg-ev-${pack.id})`}/>
-        <path d={bbPath+` L100,100 L0,100 Z`} fill={`url(#cg-bb-${pack.id})`}/>
+        <path d={path+` L100,100 L0,100 Z`} fill={`url(#cg-${pack.id})`}/>
         
-        {/* Break-even Line */}
         {by > 5 && by < 95 && (
-          <g>
-            <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="3,3" vectorEffect="non-scaling-stroke" opacity="0.6"/>
-          </g>
+          <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="2,2" vectorEffect="non-scaling-stroke" opacity="0.8"/>
         )}
 
-        {/* Line Paths */}
-        <path d={evPath} fill="none" stroke={evColor} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
-        <path d={bbPath} fill="none" stroke={bbColor} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+        {/* Crisp Line */}
+        <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
       </svg>
 
       {/* Break-even tag right side */}
       {by > 5 && by < 95 && (
-        <div style={{position: "absolute", top: `${by}%`, right: 0, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "2px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px 0 0 4px", ...M, zIndex: 1}}>
-          BE 1.000
+        <div style={{position: "absolute", top: `${by}%`, right: 0, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "3px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px 0 0 4px", ...M, zIndex: 10}}>
+          Break-even 1.000
         </div>
       )}
 
-      {/* Live Pings for EV Line */}
-      <div style={{position: "absolute", top: `${ty(evPts[evPts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)", zIndex: 2}}>
-         <div style={{width: 8, height: 8, background: evColor, borderRadius: "50%", boxShadow: `0 0 12px ${evColor}`}}></div>
-         <div style={{width: 8, height: 8, background: evColor, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
+      {/* Live Pulsing Dot */}
+      <div style={{position: "absolute", top: `${ty(pts[pts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)", zIndex: 10}}>
+         <div style={{width: 8, height: 8, background: color, borderRadius: "50%", boxShadow: `0 0 10px ${color}`}}></div>
+         <div style={{width: 8, height: 8, background: color, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
       </div>
     </div>
   );
 }
 
-// 🚀 CSS: TALL PC CHART, DOMINANT MOBILE CHART, PADDING FIXES 🚀
+// 🚀 MASTER CSS: FIXING PADDING, CUTS, CHARTS & HERO TEXT 🚀
 const CSS=`
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -312,48 +289,47 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .sb-btn:hover{color:rgba(255,255,255,.75);background:rgba(255,255,255,.03)}
 .sb-btn.on{color:#e8edf5;border-left-color:#00ff88;background:rgba(0,255,136,.04)}
 
-.cat-tab{padding:5px 13px;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:transparent;color:rgba(255,255,255,.35);font-family:'Space Mono',monospace;transition:all .15s;white-space:nowrap;letter-spacing:.02em;flex-shrink:0;}
-.cat-tab:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.15)}
-.cat-tab.on{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.35);color:#00ff88}
+/* PC Defaults */
+.mobile-nav { display: none; }
+.hide-mobile { display: block; }
+.hero-title { font-size: 32px; line-height: 1.1; letter-spacing: -1px; }
 
+/* PC Grid defaults */
+.pack-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; padding:12px; }
+.pull-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
+.budget-grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:10px; }
+
+/* PC Pack Header */
+.mobile-pack-header { padding: 16px 24px; border-bottom: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 16px; position: sticky; top: 0; background: rgba(6,6,8,0.9); backdrop-filter: blur(10px); z-index: 10; }
+
+/* Chart PC height */
+.pack-chart-container { height: 300px; width: 100%; border-radius: 8px; position: relative; overflow: hidden; padding-right: 35px; box-sizing: content-box;}
+
+/* Drawers & Filters */
+.cat-row { display:flex; align-items:center; gap:6px; padding:7px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; }
+.filter-row { display:flex; align-items:center; gap:4px; padding:5px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; flex-wrap:wrap; }
+.cat-tab{padding:5px 13px;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:transparent;color:rgba(255,255,255,.35);font-family:'Space Mono',monospace;transition:all .15s;white-space:nowrap;letter-spacing:.02em;flex-shrink:0;}
+.cat-tab.on{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.35);color:#00ff88}
 .tb{background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:4px 10px;font-size:9px;color:rgba(255,255,255,.35);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;font-weight:700;letter-spacing:.05em;flex-shrink:0;}
-.tb:hover{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.18)}
 .tb.on{color:#00ff88;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.07)}
 
 .sig-badge{display:inline-block;padding:3px 9px;border-radius:5px;font-size:8px;font-weight:700;letter-spacing:.8px;border:1px solid;font-family:'Space Mono',monospace;white-space:nowrap;text-transform:uppercase}
 
-.pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;padding:12px}
-
 .pcard{background:#0d1220;border:1px solid rgba(255,255,255,.07);border-radius:14px;cursor:pointer;transition:all .2s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden}
 .pcard:hover{border-color:rgba(255,255,255,.15);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.6)}
-.pcard.sel{border-color:rgba(0,255,136,.4);box-shadow:0 0 0 1px rgba(0,255,136,.15),0 12px 40px rgba(0,0,0,.5)}
 .pcard-top{padding:13px 13px 10px}
 .pcard-bot{border-top:1px solid rgba(255,255,255,.05);padding:10px 13px;background:rgba(0,0,0,.2)}
 .pcard-stripe{position:absolute;top:0;left:0;right:0;height:2px}
 
-.feed-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start;background:#0d1220;transition:background .15s; box-sizing:border-box; max-width: 100%;}
+.feed-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start;background:#0d1220;transition:background .15s; box-sizing:border-box;}
 .feed-card:hover{background:#111827}
 
 .b-btn{padding:6px 16px;border:1px solid rgba(255,255,255,.08);border-radius:20px;font-size:11px;cursor:pointer;background:transparent;color:rgba(255,255,255,.4);font-family:'Space Mono',monospace;transition:all .15s;font-weight:700}
-.b-btn:hover{border-color:rgba(255,255,255,.2);color:rgba(255,255,255,.75)}
 .b-btn.on{border-color:rgba(0,255,136,.35);color:#00ff88;background:rgba(0,255,136,.07)}
 
 .toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-
-/* PC Defaults for chart container */
-.pack-chart-container { height: 480px; width: 100%; border-radius: 8px; position: relative; overflow: hidden; padding-right: 25px; box-sizing: content-box;}
-
-/* Other PC Defaults */
-.mobile-nav { display: none; }
-.hide-mobile { display: block; }
-.hero-title { font-size: 28px; line-height: 1.1; }
-.mobile-pack-header { padding: 16px 24px; border-bottom: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 16px; position: sticky; top: 0; background: rgba(6,6,8,0.9); backdrop-filter: blur(10px); z-index: 10; }
-.cat-row { display:flex; align-items:center; gap:6px; padding:7px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; }
-.filter-row { display:flex; align-items:center; gap:4px; padding:5px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; flex-wrap:wrap; }
-.budget-grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:10px; }
-.pull-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
 
 /* 📱 MOBILE FIXES ONLY! DOES NOT AFFECT PC! 📱 */
 @media(max-width:768px){
@@ -382,7 +358,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .mobile-nav-btn span { font-size: 16px; }
 
   /* Hero Section scaling */
-  .hero-title { font-size: clamp(22px, 6vw, 26px) !important; white-space: normal !important; line-height: 1.1 !important; }
+  .hero-title { font-size: clamp(24px, 7vw, 36px) !important; white-space: normal !important; line-height: 1 !important; margin-bottom: 8px !important; }
   .hero-stats-grid { display: flex !important; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; scrollbar-width: none;}
   .hero-stats-grid::-webkit-scrollbar { display: none; }
   .hero-stats-grid > div { min-width: 140px; flex-shrink: 0; }
@@ -391,27 +367,29 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .cat-row, .filter-row { flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 10px !important; }
   .cat-row::-webkit-scrollbar, .filter-row::-webkit-scrollbar { display: none; }
 
-  /* Pack Grid */
-  .pack-grid { grid-template-columns: 1fr; gap: 8px; padding: 8px; } 
+  /* Pack Grid Restoration */
+  .pack-grid { grid-template-columns: 1fr; gap: 10px; padding: 10px; } 
   .ticker-wrap { display: none; } 
   
-  /* Pack Page Fixes */
+  /* Pack Page Header Alignment Fix */
   .hide-mobile { display: none !important; }
-  .mobile-pack-header { padding: 12px 14px !important; gap: 10px !important; }
-  .pack-stat-boxes { grid-template-columns: 1fr 1fr !important; }
-  
+  .mobile-pack-header { display: flex; justify-content: space-between; align-items: center; padding: 12px !important; gap: 8px; }
+  .mobile-pack-header > div { flex: 1; text-align: center; }
+  .mobile-pack-header h1 { font-size: 18px !important; }
+
   /* GATHERING DATA fluid text fix */
-  .pack-stat-val { font-size: clamp(14px, 4.5vw, 20px) !important; word-wrap: break-word; hyphens: auto; line-height: 1.1; }
+  .pack-stat-boxes { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .pack-stat-val { font-size: clamp(16px, 5vw, 22px) !important; word-wrap: break-word; hyphens: auto; line-height: 1.1; }
   
   /* Budget 2x2 grid fix */
   .budget-grid-4 { grid-template-columns: 1fr 1fr !important; }
   
-  /* Evidence cards padding/cut fix */
-  .inner-scroll-area { padding: 16px !important; }
+  /* Evidence cards padding/cut fix (The absolute fix) */
+  .inner-scroll-area { padding: 12px !important; }
   .pull-grid { grid-template-columns: 1fr !important; gap: 8px !important; padding: 0 !important; }
 
-  /* Mobile chart height - not "too small" but dominant */
-  .pack-chart-container { height: 260px !important; }
+  /* Dominant Mobile Chart */
+  .pack-chart-container { height: 320px !important; padding-right: 30px; }
 }
 `;
 
@@ -526,9 +504,9 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
       <div className="mobile-pack-header">
         <button onClick={onClose} style={{padding:"8px 12px", background:"transparent", border:"1px solid rgba(255,255,255,.1)", borderRadius:8, color:"#fff", cursor:"pointer", ...M, fontSize:12, flexShrink:0}}>← Back</button>
         <img src={packImg(p.id)} alt="" className="hide-mobile" style={{width:32, height:46, objectFit:"contain"}} />
-        <div style={{flex:1, minWidth:0}}>
+        <div style={{minWidth:0}}>
           <h1 style={{fontSize:20, fontWeight:800, color:"#fff", margin:0, lineHeight:1.1, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>{p.name}</h1>
-          <p style={{fontSize:11, color:"rgba(255,255,255,.4)", ...M, marginTop:4, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>${p.price} / pack · {p.pullCount??0} pulls tracked</p>
+          <p className="hide-mobile" style={{fontSize:11, color:"rgba(255,255,255,.4)", ...M, marginTop:4, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>${p.price} / pack · {p.pullCount??0} pulls tracked</p>
         </div>
         <button onClick={()=>onToggleAlert(p.id)} style={{padding:"8px 12px", background:hasAlert?"rgba(255,209,102,.1)":"rgba(255,255,255,.05)", border:`1px solid ${hasAlert?"rgba(255,209,102,.3)":"rgba(255,255,255,.1)"}`, borderRadius:8, color:hasAlert?"#ffd166":"#fff", cursor:"pointer", ...M, fontSize:12, flexShrink:0}}>
           {hasAlert ? "🔔 On" : "🔕 Alert"}
@@ -541,45 +519,38 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           <button onClick={onUpgrade} style={{padding:"14px 24px",background:"#00ff88",border:"none",borderRadius:8,fontWeight:800,fontSize:14,color:"#000",cursor:"pointer"}}>⚡ Unlock Pro Access</button>
         </div>
       ) : (
-        <div style={{padding:"24px", maxWidth:1400, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:20}}>
+        <div className="inner-scroll-area" style={{padding:"24px", maxWidth:1400, margin:"0 auto", width:"100%", display:"flex", flexDirection:"column", gap:20}}>
           
           <div className="pack-stat-boxes" style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
-            <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
+            <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center', minWidth:0}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>SIGNAL</div>
               {/* Fluid font scaling for Gathering Data */}
-              <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M}}>{d.action}</div>
+              <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M, fontSize: 24}}>{d.action}</div>
               <div style={{fontSize:11, color:d.c, opacity:0.8, marginTop:8}}>{d.reason}</div>
             </div>
-            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
+            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center', minWidth:0}}>
               <div style={{fontSize:10, color:"#ffd166", ...M, marginBottom:6}}>CALIBRATED BUYBACK EV ★</div>
-              <div className="pack-stat-val" style={{fontWeight:800, color:bbC, ...M}}>{$x(p.buybackEv)}</div>
+              <div className="pack-stat-val" style={{fontWeight:800, color:bbC, ...M, fontSize: 28}}>{$x(p.buybackEv)}</div>
               <div style={{fontSize:11, color:"rgba(255,255,255,.5)", marginTop:6}}>Actual Cash: {$f(cashOut)}</div>
             </div>
-            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
+            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center', minWidth:0}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>CALIBRATED FMV EV</div>
-              <div className="pack-stat-val" style={{fontWeight:800, color:evColor2, ...M}}>{$x(p.evRatio)}</div>
+              <div className="pack-stat-val" style={{fontWeight:800, color:evColor2, ...M, fontSize: 28}}>{$x(p.evRatio)}</div>
               <div style={{fontSize:11, color:"rgba(255,255,255,.5)", marginTop:6}}>Market Value: {$f(p.calEv ?? p.calibratedEv ?? 0)}</div>
             </div>
-            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center'}}>
+            <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center', minWidth:0}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>WIN RATE</div>
-              <div className="pack-stat-val" style={{fontWeight:800, color:p.winRate>=0.5?"#00ff88":"#fff", ...M}}>{$p(p.winRate)}</div>
+              <div className="pack-stat-val" style={{fontWeight:800, color:p.winRate>=0.5?"#00ff88":"#fff", ...M, fontSize: 28}}>{$p(p.winRate)}</div>
               <div style={{fontSize:11, color:"rgba(255,255,255,.5)", marginTop:6}}>{p.pullCount ?? p.totalPulls ?? 0} pulls tracked</div>
             </div>
           </div>
 
-          <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:"20px 20px 20px 0", width: "100%", boxSizing: 'border-box', overflow: 'hidden'}}>
+          <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:"20px 0 20px 0", width: "100%", boxSizing: 'border-box', overflow: 'hidden'}}>
             <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12, paddingLeft: 20}}>
               <h3 style={{fontSize:14, fontWeight:800, color:"#fff", margin:0, ...M}}>CALIBRATED EV TREND (24H)</h3>
-              {/* PC Legend (Green = Raw | Yellow = Buyback) */}
-              <div className="hide-mobile" style={{display:'flex', gap: 12, fontSize: 9, ...M, fontWeight: 700}}>
-                <div style={{display:'flex', alignItems:'center', gap: 5, color: "#00ff88"}}> <div style={{width: 6, height: 6, background: "#00ff88", borderRadius: '50%'}}/> RAW EV </div>
-                <div style={{display:'flex', alignItems:'center', gap: 5, color: "#ffd166"}}> <div style={{width: 6, height: 6, background: "#ffd166", borderRadius: '50%'}}/> BUYBACK EV </div>
-              </div>
             </div>
-            {/* Chart height handled by className for media query toggling */}
-            <div className="pack-chart-container">
-              <EVChart pack={p} histData={histData} />
-            </div>
+            {/* Height handled dynamically in CSS */}
+            <EVChart pack={p} histData={histData} />
           </div>
 
           <div style={{display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(300px, 1fr))", gap:16}}>
@@ -641,7 +612,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           
           <div>
              <h3 style={{fontSize:18, fontWeight:800, color:"#fff", margin:"0 0 16px 0"}}>Recent Pull Evidence</h3>
-             {/* Evidence cards cut/padding fix applied via standard .pull-grid padding reset on mobile in CSS section */}
+             {/* Evidence cards cut/padding fix applied via standard .pull-grid width control */}
              <div className="pull-grid">
                 {packPulls.map((pull: any, i:number) => {
                   const tier = getTier(pull.fmv, p.price);
@@ -749,7 +720,6 @@ function Dashboard(){
     if(!("serviceWorker" in navigator)||!("PushManager" in window)){setSwStatus("unsupported");return;}
     navigator.serviceWorker.register("/sw.js").then(async reg=>{
       const p=Notification.permission;
-      setSwStatus("denied");
       setSwStatus(p==="granted"?"granted":p==="denied"?"denied":"unknown");
       if(p!=="granted") return;
       const existingSub=await reg.pushManager.getSubscription();
@@ -926,9 +896,9 @@ function Dashboard(){
           <span className="ld" style={{width:5,height:5}}/><span style={{fontSize:8,color:"#00ff88",fontWeight:700,letterSpacing:1,...M}}>{data?.isLive?"LIVE":"SAMPLE"} · {cd}s</span>
         </div>
         {data&&[
-          {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,s:"above break-even",vc:"#00ff88"},
-          {l:"AVG EV",v:$x(data.avgEV),s:data.avgEV>=1?"Market healthy":"Below EV",vc:data.avgEV>=1?"#00ff88":"#ff3860"},
-          {l:"PULLS Tracked",v:`${data.totalPulls}`,s:data.isLive?"live data":"sample",vc:"#fff"},
+          {l:"+EV PACKS",v:`${data.posEV}/${data.packs.length}`,c:"#00ff88"},
+          {l:"AVG EV",v:$x(data.avgEV),c:data.avgEV>=1?"#00ff88":"#ff3860"},
+          {l:"PULLS",v:`${data.totalPulls}`,c:"#fff"},
         ].map(s=>(
           <div key={s.l} className="hstat">
             <div className="hstat-l">{s.l}</div>
@@ -1002,9 +972,9 @@ function Dashboard(){
                          <h1 className="hero-title" style={{fontWeight:800,color:"#fff",fontFamily:"'Syne',sans-serif", margin:0}}>Stop buying packs blind.</h1>
                          <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
                        </div>
-                       <div style={{display:'flex', gap: 8, flexShrink:0}}>
-                         {/* 📲 HIGH VISIBILITY TELEGRAM BUTTON */}
-                         {!isPro && <a href={telegramLink} target="_blank" rel="noreferrer" className="hide-mobile" style={{padding:"10px 16px",background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",gap:6}}>📲 Telegram Alerts</a>}
+                       <div style={{display:'flex', gap: 8, flexShrink:0, flexWrap:'wrap', justifyContent:'flex-end'}}>
+                         {/* 📲 HIGH VISIBILITY TELEGRAM BUTTON (VISIBLE TO ALL) */}
+                         <a href={telegramLink} target="_blank" rel="noreferrer" style={{padding:"10px 16px",background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",gap:6}}>📲 Telegram Alerts</a>
                          {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",flexShrink:0,display:"flex",alignItems:"center"}}>Rip a Pack ↗</a>}
                        </div>
                      </div>
