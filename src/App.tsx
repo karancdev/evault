@@ -84,6 +84,7 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
 
   const handleUpgrade = async () => {
     if(!user || !paddle) return;
+    
     paddle.Checkout.open({
       settings: { displayMode: 'overlay', theme: 'dark' },
       items: [{ priceId: import.meta.env.VITE_PADDLE_PRICE_ID, quantity: 1 }],
@@ -176,28 +177,27 @@ function useEvHistory(){
   return data;
 }
 
-// 📈 FULL TRADINGVIEW STYLE CHART (With X & Y Axes)
+// 📈 PULLD.IO PERFECT CLONE CHART 📈
 function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const M = {fontFamily:"'Space Mono',monospace"};
-  const evColor = "#00ff88"; // Green for Raw
+  const isPositive = pack.evRatio >= 1.0;
+  const color = isPositive ? "#00ff88" : "#ff3860"; 
   let hist = histData[pack.id] || [];
 
   if (!hist || hist.length < 2) {
     return (
-      <div className="pack-chart-container" style={{display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)"}}>
+      <div className="pack-chart-wrapper" style={{display:"flex", alignItems:"center", justifyContent:"center", border:"1px dashed rgba(255,255,255,0.05)"}}>
         <span style={{fontSize:11, color:"rgba(255,255,255,0.3)", ...M}}>Gathering 24h market data...</span>
       </div>
     );
   }
 
-  const step = Math.max(1, Math.floor(hist.length/100)); 
-  const pts = hist.filter((_,i)=>i%step===0||i===hist.length-1);
-  const evPts = pts.map(p=>p.ev);
-  
+  // NO MORE SMOOTHING - We plot all points for the sharp trading look
+  const pts = hist.map(p=>p.ev);
   if (pts.length < 2) return null; 
   
-  const rawMn = Math.min(...evPts, 0.95);
-  const rawMx = Math.max(...evPts, 1.05);
+  const rawMn = Math.min(...pts, 0.95);
+  const rawMx = Math.max(...pts, 1.05);
   const padding = (rawMx - rawMn) * 0.1 || 0.05;
   const mn = rawMn - padding;
   const mx = rawMx + padding;
@@ -206,65 +206,88 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   const tx = (i:number) => (i / (pts.length - 1)) * 100; 
   const ty = (v:number) => 100 - (((v - mn) / rng) * 100); 
   
-  const evPath = evPts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
+  const path = pts.map((v,i)=>`${i===0?"M":"L"}${tx(i)},${ty(v)}`).join(" ");
   const by = ty(1.0); 
 
   return(
-    <div className="pack-chart-container">
-      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible", background:"#0a0e16"}}>
-        <defs>
-          <linearGradient id={`cg-ev-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={evColor} stopOpacity=".25"/>
-            <stop offset="100%" stopColor={evColor} stopOpacity=".0"/>
-          </linearGradient>
-        </defs>
-        
-        {/* TradingView Grid & Y-Axis Labels (Pulled inside to prevent cut-off) */}
-        {[20, 40, 60, 80].map(p => {
-           const val = mn + ((100 - p) / 100) * rng;
-           return (
-             <g key={`y-${p}`}>
-               <line x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.05)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
-               <text x="99" y={p - 2} fill="rgba(255,255,255,0.4)" fontSize="4" fontFamily="'Space Mono', monospace" textAnchor="end">{val.toFixed(3)}x</text>
-             </g>
-           );
-        })}
-        {/* X-Axis Time Labels */}
-        {[25, 50, 75].map(p => (
-             <g key={`x-${p}`}>
-               <line x1={p} y1="0" x2={p} y2="100" stroke="rgba(255,255,255,.03)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
-               {p === 25 && <text x={p} y="98" fill="rgba(255,255,255,0.3)" fontSize="4" fontFamily="'Space Mono', monospace">18h ago</text>}
-               {p === 50 && <text x={p} y="98" fill="rgba(255,255,255,0.3)" fontSize="4" fontFamily="'Space Mono', monospace">12h ago</text>}
-               {p === 75 && <text x={p} y="98" fill="rgba(255,255,255,0.3)" fontSize="4" fontFamily="'Space Mono', monospace">6h ago</text>}
-             </g>
-        ))}
+    <div className="pack-chart-wrapper" style={{position: "relative", overflow: "hidden", borderRadius: 8, background: "#0a0e16"}}>
+      
+      {/* PULLD STYLE HEADER EMBEDDED IN CHART */}
+      <div style={{position: 'absolute', top: 12, left: 16, display: 'flex', gap: 12, alignItems: 'center', zIndex: 10}}>
+        <div style={{display: 'flex', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, overflow: 'hidden'}}>
+          <div style={{padding: '4px 10px', background: 'rgba(255,255,255,0.1)', fontSize: 10, fontWeight: 700, color: '#fff', ...M}}>EV Ratio</div>
+          <div style={{padding: '4px 10px', background: 'transparent', fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.4)', ...M}}>Calibrated EV</div>
+        </div>
+        <div style={{fontSize: 20, fontWeight: 800, color, ...M}}>{pack.evRatio.toFixed(3)}</div>
+      </div>
 
-        <path d={evPath+` L100,100 L0,100 Z`} fill={`url(#cg-ev-${pack.id})`}/>
-        
+      {/* CHART SVG AREA */}
+      <div style={{position: 'absolute', top: 50, left: 0, right: 60, bottom: 25}}>
+        <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{display:"block", overflow:"visible"}}>
+          <defs>
+            <linearGradient id={`cg-${pack.id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity=".3"/>
+              <stop offset="100%" stopColor={color} stopOpacity=".0"/>
+            </linearGradient>
+          </defs>
+          
+          {/* Vertical TradingView Grid */}
+          {[20, 40, 60, 80].map(p => (
+               <line key={`x-${p}`} x1={p} y1="0" x2={p} y2="100" stroke="rgba(255,255,255,.03)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
+          ))}
+          {/* Horizontal Grid */}
+          {[20, 40, 60, 80].map(p => (
+               <line key={`y-${p}`} x1="0" y1={p} x2="100" y2={p} stroke="rgba(255,255,255,.04)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"/>
+          ))}
+
+          <path d={path+` L100,100 L0,100 Z`} fill={`url(#cg-${pack.id})`}/>
+          
+          {/* Red Break Even Dotted Line */}
+          {by > 5 && by < 95 && (
+            <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="3,3" vectorEffect="non-scaling-stroke" opacity="0.6"/>
+          )}
+
+          <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+        </svg>
+
+        {/* Break-even tag ON THE LINE */}
         {by > 5 && by < 95 && (
-          <line x1="0" y1={by} x2="100" y2={by} stroke="#ff3860" strokeWidth="1" strokeDasharray="2,2" vectorEffect="non-scaling-stroke" opacity="0.8"/>
+          <div style={{position: "absolute", top: `${by}%`, right: -58, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "2px 5px", fontSize: 9, fontWeight: 800, borderRadius: "3px", ...M, zIndex: 10}}>
+            Break-even 1.000
+          </div>
         )}
 
-        <path d={evPath} fill="none" stroke={evColor} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
-      </svg>
-
-      {/* Break-even tag right side */}
-      {by > 5 && by < 95 && (
-        <div style={{position: "absolute", top: `${by}%`, right: 4, transform: "translateY(-50%)", background: "#ff3860", color: "#fff", padding: "3px 6px", fontSize: 9, fontWeight: 800, borderRadius: "4px", ...M, zIndex: 10}}>
-          BE 1.000
+        {/* Live Pulsing Dot */}
+        <div style={{position: "absolute", top: `${ty(pts[pts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)", zIndex: 10}}>
+           <div style={{width: 6, height: 6, background: color, borderRadius: "50%", boxShadow: `0 0 10px ${color}`}}></div>
+           <div style={{width: 6, height: 6, background: color, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
         </div>
-      )}
+      </div>
 
-      {/* Live Pulsing Dot */}
-      <div style={{position: "absolute", top: `${ty(evPts[evPts.length-1])}%`, left: "100%", transform: "translate(-50%, -50%)", zIndex: 10}}>
-         <div style={{width: 8, height: 8, background: evColor, borderRadius: "50%", boxShadow: `0 0 10px ${evColor}`}}></div>
-         <div style={{width: 8, height: 8, background: evColor, borderRadius: "50%", position: "absolute", top: 0, left: 0, animation: "ping 2s infinite ease-in-out"}}></div>
+      {/* HTML Y-AXIS (Right Column, completely separate from SVG so it doesn't stretch) */}
+      <div style={{position: 'absolute', top: 50, bottom: 25, right: 0, width: 60, borderLeft: '1px solid rgba(255,255,255,0.05)', background: 'rgba(0,0,0,0.2)'}}>
+        {[20, 40, 60, 80].map(p => {
+          const val = mn + ((100 - p) / 100) * rng;
+          return (
+            <div key={`ylab-${p}`} style={{position: 'absolute', top: `${p}%`, right: 6, transform: 'translateY(-50%)', fontSize: 10, color: 'rgba(255,255,255,0.4)', ...M}}>
+              {val.toFixed(3)}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* HTML X-AXIS (Bottom Row) */}
+      <div style={{position: 'absolute', bottom: 0, left: 0, right: 60, height: 25, borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', justifyContent: 'space-around', alignItems: 'center', fontSize: 10, color: 'rgba(255,255,255,0.3)', ...M}}>
+        <span>18:00</span>
+        <span>12:00</span>
+        <span>06:00</span>
+        <span>Live</span>
       </div>
     </div>
   );
 }
 
-// 🚀 MASTER CSS: RESPONSIVE GRID & ALIGNMENT 🚀
+// 🚀 MASTER CSS: PERFECT SCROLLING, DOMINANT CHARTS, NO CUT-OFFS 🚀
 const CSS=`
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -297,25 +320,31 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 /* PC Defaults */
 .mobile-nav { display: none; }
 .hide-mobile { display: block; }
-.hero-title { font-size: 32px; line-height: 1.1; letter-spacing: -1px; }
+.hero-title { font-size: 32px; line-height: 1.1; letter-spacing: -1px; margin:0; }
 
 /* Desktop Grids */
 .pack-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; padding:12px; }
-.pull-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
+.pull-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; width: 100%; }
 .budget-grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:10px; }
 
 /* Desktop Layouts */
-.hero-row { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
-.hero-buttons { display:flex; gap: 8px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
+.hero-row { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:10px; }
+.hero-buttons { display:flex; gap: 10px; flex-shrink:0; }
 .mobile-pack-header { padding: 16px 24px; border-bottom: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 16px; position: sticky; top: 0; background: rgba(6,6,8,0.9); backdrop-filter: blur(10px); z-index: 10; }
 
-/* Chart PC height */
-.pack-chart-container { height: 350px; width: 100%; border-radius: 8px; position: relative; overflow: hidden; padding-right: 5px; box-sizing: content-box;}
+/* Chart Containers */
+.pack-chart-wrapper { height: 350px; width: 100%; }
 
-/* Drawers & Filters */
-.cat-row { display:flex; align-items:center; gap:6px; padding:7px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; }
+/* Custom Horizontal Scrollbars for PC */
+.cat-row { display:flex; align-items:center; gap:6px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; overflow-x: auto; white-space: nowrap; }
+.cat-row::-webkit-scrollbar { height: 6px; }
+.cat-row::-webkit-scrollbar-track { background: transparent; }
+.cat-row::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+.cat-row::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
 .filter-row { display:flex; align-items:center; gap:4px; padding:5px 12px; border-bottom:1px solid rgba(255,255,255,.07); background:#0a0e16; flex-shrink:0; flex-wrap:wrap; }
-.cat-tab{padding:5px 13px;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:transparent;color:rgba(255,255,255,.35);font-family:'Space Mono',monospace;transition:all .15s;white-space:nowrap;letter-spacing:.02em;flex-shrink:0;}
+
+.cat-tab{padding:6px 14px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:transparent;color:rgba(255,255,255,.35);font-family:'Space Mono',monospace;transition:all .15s;white-space:nowrap;letter-spacing:.02em;flex-shrink:0;}
 .cat-tab.on{background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.35);color:#00ff88}
 .tb{background:transparent;border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:4px 10px;font-size:9px;color:rgba(255,255,255,.35);cursor:pointer;font-family:'Space Mono',monospace;transition:all .15s;font-weight:700;letter-spacing:.05em;flex-shrink:0;}
 .tb.on{color:#00ff88;border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.07)}
@@ -338,11 +367,11 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* 📱 STRICT MOBILE RENDERING (Fixing the overflow cuts) 📱 */
+/* 📱 STRICT MOBILE RENDERING (Zero Cuts allowed) 📱 */
 @media(max-width:768px){
   .mobile-main-area { display: block !important; overflow-y: auto !important; padding-bottom: 70px; }
   .main-content-area { display: block !important; overflow: visible !important; }
-  .inner-scroll-area { overflow-y: visible !important; padding: 12px !important; width: 100%; box-sizing: border-box; }
+  .inner-scroll-area { overflow-y: visible !important; padding: 12px !important; width: 100%; box-sizing: border-box; overflow-x: hidden; }
   
   .nav { padding: 0 10px; gap: 6px; height: 52px; overflow-x: auto; }
   .hstat { display: none; } 
@@ -365,7 +394,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .hero-row { flex-direction: column !important; align-items: flex-start !important; gap: 12px !important; margin-bottom: 16px !important; }
   .hero-buttons { width: 100%; display: flex; gap: 8px; flex-wrap: nowrap !important; }
   .hero-buttons a { flex: 1; justify-content: center; text-align: center; }
-  .hero-title { font-size: clamp(24px, 7vw, 32px) !important; white-space: normal !important; line-height: 1.1 !important; margin-bottom: 4px !important; }
+  .hero-title { font-size: clamp(28px, 8vw, 36px) !important; white-space: normal !important; line-height: 1 !important; margin-bottom: 4px !important; }
   
   .hero-stats-grid { display: flex !important; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; scrollbar-width: none;}
   .hero-stats-grid::-webkit-scrollbar { display: none; }
@@ -375,8 +404,8 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .cat-row::-webkit-scrollbar, .filter-row::-webkit-scrollbar { display: none; }
 
   /* 🎯 Card Grid Strict Mobile Layout */
-  .pack-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; padding: 10px !important; width: 100%; } 
-  .pull-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100%; padding: 0 !important; }
+  .pack-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; padding: 10px !important; width: 100%; box-sizing: border-box; } 
+  .pull-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100%; padding: 0 !important; box-sizing: border-box; }
   .ticker-wrap { display: none; } 
   
   /* 🎯 Pack Page Header Alignment Fix */
@@ -393,7 +422,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .budget-grid-4 { grid-template-columns: 1fr 1fr !important; }
 
   /* Dominant Mobile Chart */
-  .pack-chart-container { height: 320px !important; padding-right: 5px; }
+  .pack-chart-wrapper { height: 350px !important; }
 }
 `;
 
@@ -528,6 +557,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           <div className="pack-stat-boxes" style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
             <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center', minWidth:0}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>SIGNAL</div>
+              {/* Fluid font scaling for Gathering Data */}
               <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M, fontSize: 24}}>{d.action}</div>
               <div style={{fontSize:11, color:d.c, opacity:0.8, marginTop:8}}>{d.reason}</div>
             </div>
@@ -548,10 +578,8 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
             </div>
           </div>
 
-          <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:"20px 0 20px 0", width: "100%", boxSizing: 'border-box', overflow: 'hidden'}}>
-            <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12, paddingLeft: 20}}>
-              <h3 style={{fontSize:14, fontWeight:800, color:"#fff", margin:0, ...M}}>CALIBRATED EV TREND (24H)</h3>
-            </div>
+          <div style={{background:"#0d1220", border:"1px solid rgba(255,255,255,.07)", borderRadius:12, padding:"20px 0 0 0", width: "100%", boxSizing: 'border-box', overflow: 'hidden'}}>
+            {/* Height handled dynamically in CSS */}
             <EVChart pack={p} histData={histData} />
           </div>
 
@@ -614,14 +642,14 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           
           <div>
              <h3 style={{fontSize:18, fontWeight:800, color:"#fff", margin:"0 0 16px 0"}}>Recent Pull Evidence</h3>
-             {/* Fixed Mobile Card Cutting with flex column layout inside .pull-grid */}
+             {/* Box-sizing and 100% width forced via .pull-grid CSS */}
              <div className="pull-grid">
                 {packPulls.map((pull: any, i:number) => {
                   const tier = getTier(pull.fmv, p.price);
                   const timeStr = pull.txTime || pull.timestamp;
                   
                   return (
-                    <div key={`${pull.id}-${i}`} style={{background:"#0a0e16", border:"1px solid rgba(255,255,255,.05)", borderRadius:8, padding:12, display:"flex", gap:16, alignItems:"center", boxSizing:'border-box', width: "100%"}}>
+                    <div key={`${pull.id}-${i}`} style={{background:"#0a0e16", border:"1px solid rgba(255,255,255,.05)", borderRadius:8, padding:12, display:"flex", gap:16, alignItems:"center", boxSizing:'border-box', width:"100%"}}>
                       <img src={pull.image || packImg(p.id)} alt="" style={{width:48, height:66, objectFit:"contain", borderRadius:4, background:"#060608"}} onError={(e)=>{(e.target as HTMLImageElement).style.display="none";}} />
                       <div style={{flex:1, minWidth:0}}>
                         <div style={{fontSize:13, fontWeight:700, color:"#fff", marginBottom:6, lineHeight:1.2, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap"}}>{pull.title || "Mystery Card"}</div>
@@ -649,7 +677,7 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
   const sg=sig(pack.evRatio);
   
   return(
-    <div style={{background:"#0d1220",border:!isPro ? "1px solid #ffd166" : "1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"9px 12px",display:"flex",alignItems:"center",gap:11}}>
+    <div style={{background:"#0d1220",border:!isPro ? "1px solid #ffd166" : "1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"9px 12px",display:"flex",alignItems:"center",gap:11, width: "100%", boxSizing: "border-box"}}>
       <div style={{width:36,height:50,background:"#060608",borderRadius:4,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0, position:"relative"}}>
         <img src={packImg(pack.id)} alt="" style={{width:"100%",height:"100%",objectFit:"contain", filter: isPro ? "none" : "blur(20px) brightness(0.2)"}} />
         {!isPro && <span style={{position:"absolute"}}>🔒</span>}
@@ -685,7 +713,7 @@ function Dashboard(){
   const {openSignIn} = useClerk();
   const isPro = !!(user?.publicMetadata?.plan && user.publicMetadata.plan !== 'free');
   
-  // Create URL ensuring user is logged in
+  // Telegram Bot link uses the user ID if logged in, or falls back to standard link
   const telegramLink = user ? `https://t.me/PackPulseAlerts_bot?start=${user.id}` : `https://t.me/PackPulseAlerts_bot`;
   
   const [sort,setSort]         =useState<"ev"|"bb"|"decision"|"price">("decision");
@@ -951,9 +979,9 @@ function Dashboard(){
               );
             })}
 
-            {/* TELEGRAM DESKTOP LINK */}
+            {/* TELEGRAM DESKTOP LINK (ALWAYS VISIBLE NOW) */}
             <a href={telegramLink} target="_blank" rel="noreferrer" className="sb-btn" style={{color:"#4f8fff", marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,.07)', textDecoration: 'none'}}>
-              <span style={{flexShrink:0}}>📲</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1}}>Telegram Sniper [FREE]</span>
+              <span style={{flexShrink:0}}>📲</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1}}>Telegram Sniper</span>
             </a>
             <div style={{padding:10, borderTop:"1px solid rgba(255,255,255,.07)"}}>
               <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",gap:6,fontSize:10,color:"rgba(255,255,255,.3)",textDecoration:"none"}}>🔗 Open Courtyard.io</a>
@@ -973,13 +1001,13 @@ function Dashboard(){
                    <div style={{padding:"16px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
                      <div className="hero-row">
                        <div style={{flex:1}}>
-                         <h1 className="hero-title" style={{fontWeight:800,color:"#fff",fontFamily:"'Syne',sans-serif", margin:0}}>Stop buying packs blind.</h1>
+                         <h1 className="hero-title" style={{fontWeight:800,color:"#fff",fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
                          <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
                        </div>
                        <div className="hero-buttons">
-                         {/* 📲 HIGH VISIBILITY TELEGRAM BUTTON */}
-                         {!isPro && <a href={telegramLink} target="_blank" rel="noreferrer" style={{padding:"10px 16px",background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",gap:6}}>📲 Telegram Alerts</a>}
-                         {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center"}}>Rip a Pack ↗</a>}
+                         {/* 📲 HIGH VISIBILITY TELEGRAM BUTTON FOR EVERYONE */}
+                         <a href={telegramLink} target="_blank" rel="noreferrer" style={{padding:"10px 16px",background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",justifyContent:"center",gap:6,flex:1,whiteSpace:"nowrap"}}>📲 Telegram Alerts</a>
+                         {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",justifyContent:"center",flex:1,whiteSpace:"nowrap"}}>Rip a Pack ↗</a>}
                        </div>
                      </div>
                      <div className="hero-stats-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
