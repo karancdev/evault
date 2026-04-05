@@ -296,33 +296,51 @@ export default async function handler(req, res) {
     // --- 🤯 HINDSIGHT FOMO ALERTS 🚀 ---
     if (tgToken) {
        const hindsightLogs = [];
-       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
 
        for (const pull of liveRows) {
           const packPrice = getPrice({}, pull.pack_slug);
           
           // Check if it's a massive hit (>2.5x ROI)
           if (pull.fmv_usd >= packPrice * 2.5) { 
-             
-             // Check if we alerted this pack recently
-             const wasAlerted = recentAlerts.find(a => a.pack_id === pull.pack_slug && new Date(a.fired_at) > oneHourAgo && a.alert_type !== 'hindsight');
+             const pullTime = new Date(pull.pulled_at);
+             const oneHourBeforePull = new Date(pullTime.getTime() - 60 * 60 * 1000);
+
+             // STRICT FILTER: Was there a Buy Alert sent BEFORE this card was pulled, but within the last hour?
+             const wasAlerted = recentAlerts.find(a => 
+                a.pack_id === pull.pack_slug && 
+                a.alert_type !== 'hindsight' &&
+                new Date(a.fired_at) < pullTime && 
+                new Date(a.fired_at) >= oneHourBeforePull
+             );
              
              if (wasAlerted) {
-                // Check if we already sent a hindsight alert for this exact card ID to prevent spam
+                // Ensure we don't spam the exact same card twice
                 const alreadySent = recentAlerts.find(a => a.alert_type === 'hindsight' && a.pack_id === pull.collectible_id);
                 
                 if (!alreadySent) {
                    const packName = packs.find(p => p.id === pull.pack_slug)?.name || pull.pack_slug;
-                   const minsAgo = Math.floor((new Date() - new Date(wasAlerted.fired_at)) / 60000);
                    
-                   const hindsightMsg = `🤯 *MASSIVE PULL DETECTED* 🤯\n\nSomeone just pulled a *$${pull.fmv_usd}* card from *${packName}*!\n\nWe alerted Pro users to buy this pack ${minsAgo} minutes ago. If you were Pro, this could have been yours.\n\n⚡️ [Don't miss the next one. Upgrade to PRO.](https://packpulse.app/?upgrade=1)`;
+                   // Round the minutes up to at least 1 so it never says "0 minutes ago"
+                   const minsAgo = Math.max(1, Math.floor((pullTime - new Date(wasAlerted.fired_at)) / 60000));
+                   
+                   const freeMsg = `🤯 *MASSIVE PULL DETECTED* 🤯\n\nSomeone just pulled a *$${pull.fmv_usd}* card from *${packName}*!\n\nWe alerted Pro users to buy this pack ${minsAgo} minutes before this hit. If you were Pro, this could have been yours.\n\n⚡️ [Don't miss the next one. Upgrade to PRO.](https://packpulse.app/?upgrade=1)`;
+                   const proMsg = `🤯 *MASSIVE PULL DETECTED* 🤯\n\nSomeone just pulled a *$${pull.fmv_usd}* card from *${packName}*!\n\nWe alerted you to buy this pack ${minsAgo} minutes before this hit. Did you snipe it? 👀\n\n🖥 [Check the Market](https://packpulse.app)`;
 
-                   const allChatIds = [...proUsers, ...freeUsers];
-                   for (const user of allChatIds) {
+                   // Send targeted message to Free Users
+                   for (const user of freeUsers) {
                       fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
                          method: 'POST',
                          headers: { 'Content-Type': 'application/json' },
-                         body: JSON.stringify({ chat_id: user.telegram_chat_id, text: hindsightMsg, parse_mode: 'Markdown', disable_web_page_preview: true })
+                         body: JSON.stringify({ chat_id: user.telegram_chat_id, text: freeMsg, parse_mode: 'Markdown', disable_web_page_preview: true })
+                      }).catch(e => console.error(e));
+                   }
+
+                   // Send targeted message to Pro Users
+                   for (const user of proUsers) {
+                      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+                         method: 'POST',
+                         headers: { 'Content-Type': 'application/json' },
+                         body: JSON.stringify({ chat_id: user.telegram_chat_id, text: proMsg, parse_mode: 'Markdown', disable_web_page_preview: true })
                       }).catch(e => console.error(e));
                    }
 
