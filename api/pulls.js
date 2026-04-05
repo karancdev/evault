@@ -3,7 +3,8 @@ export const config = { runtime: 'nodejs' };
 
 const H={'User-Agent':'Mozilla/5.0','Accept':'application/json','Origin':'https://courtyard.io','Referer':'https://courtyard.io/'};
 const SB='https://mhsbszeeepiqfypyejys.supabase.co';
-const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
+// Ensure this is your full Supabase Service Role Key
+const AK=process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
 const BB=0.9*0.94; 
 
 const EXACT_PRICES = {
@@ -121,7 +122,7 @@ function buildSignal(evRatio, buybackEv, pullCount, confidence) {
 
   if(bb >= strongBuyThreshold) return { action: '🔥 STRONG BUY', reason: `Buyback EV ${bb.toFixed(2)}x — profit ${((bb-1)*100).toFixed(0)}% after all fees.`, score: 6 };
   if(bb >= buyThreshold) return { action: '✅ BUY', reason: `Buyback EV ${bb.toFixed(2)}x — in your favour after Courtyard fees.`, score: 5 };
-  if(bb >= 0.95) return { action: '⚡ MAYBE', reason: `Near break-even (${bb.toFixed(2)}x after fees). Only pull if you want it regardless.`, score: 4 };
+  if(bb >= 0.95) return { action: '⚡ CONSIDER', reason: `Near break-even (${bb.toFixed(2)}x after fees). Only pull if you want it regardless.`, score: 4 };
   if(evRatio >= 1.0) return { action: '🕐 WAIT', reason: `FMV positive but after buyback+fees only ${bb.toFixed(2)}x. Not worth it.`, score: 3 };
   return { action: '🚫 SKIP', reason: `Below break-even at ${evRatio.toFixed(2)}x. After fees: ${bb.toFixed(2)}x. Skip.`, score: 2 };
 }
@@ -137,15 +138,17 @@ export default async function handler(req, res) {
   try {
     const dbH = {'apikey':AK,'Authorization':`Bearer ${AK}`};
     
-    // Time threshold: Don't alert if we sent one for this pack in the last 45 mins
-    const cooldownTime = new Date(Date.now() - 45 * 60 * 1000).toISOString();
+    // Time threshold: Don't alert if we sent one for this pack in the last 60 mins
+    const cooldownTime = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
-    const [vmRes, pullFeedRes, oddsRes, liveRes, alertRes] = await Promise.all([
+    const [vmRes, pullFeedRes, oddsRes, liveRes, alertRes, usersRes] = await Promise.all([
       fetch('https://api.courtyard.io/vending-machines',{headers:H}),
       fetch('https://api.courtyard.io/index/query/recent-pulls?limit=50',{headers:H}),
       fetch(`${SB}/rest/v1/pack_odds_history?select=pack_slug,expected_value,win_rate_percent,recorded_at&order=recorded_at.desc&limit=200`,{headers:dbH}),
       fetch(`${SB}/rest/v1/live_pulls?select=pack_slug,fmv_usd,title,pulled_at,collectible_id&fmv_usd=gt.0&limit=2000&order=pulled_at.desc`,{headers:dbH}),
-      fetch(`${SB}/rest/v1/alert_logs?select=pack_id&fired_at=gte.${cooldownTime}`,{headers:dbH}) // GET RECENT ALERTS
+      fetch(`${SB}/rest/v1/alert_logs?select=*&fired_at=gte.${cooldownTime}`,{headers:dbH}),
+      // Fetch users with Telegram linked
+      fetch(`${SB}/rest/v1/users?select=telegram_chat_id,ls_subscription_id&telegram_chat_id=not.is.null`, { headers: dbH })
     ]);
 
     const vms = vmRes.ok ? (await vmRes.json()).vendingMachines??[] : [];
@@ -153,9 +156,21 @@ export default async function handler(req, res) {
     const oddsRows = oddsRes.ok ? await oddsRes.json() : [];
     const liveRows = liveRes.ok ? await liveRes.json() : [];
     const recentAlerts = alertRes.ok ? await alertRes.json() : [];
+    
+    let allUsers = usersRes.ok ? await usersRes.json() : [];
+    if (!Array.isArray(allUsers)) allUsers = [];
+
+    // Separate Tiers based on ls_subscription_id (Null = Free, Present = Pro)
+    const proUsers = allUsers.filter(u => u.ls_subscription_id != null);
+    const freeUsers = allUsers.filter(u => u.ls_subscription_id == null);
+
+    // Founder Safety Lock: Always force your ID into the Pro list
+    if (!proUsers.find(u => u.telegram_chat_id === tgChatId)) {
+      proUsers.push({ telegram_chat_id: tgChatId });
+    }
 
     // Map the packs currently on cooldown
-    const cooldownPacks = new Set(recentAlerts.map(a => a.pack_id));
+    const cooldownPacks = new Set(recentAlerts.filter(a => a.alert_type !== 'hindsight').map(a => a.pack_id));
 
     const oddsMap = {};
     for(const r of oddsRows) { if(!oddsMap[r.pack_slug]) oddsMap[r.pack_slug] = r; }
@@ -226,7 +241,7 @@ export default async function handler(req, res) {
 
       packs.push(packData);
 
-      // --- 🚨 TELEGRAM LOGIC TRIGGER 🚨 ---
+      // --- 🚨 TELEGRAM INSTANT PRO ALERTS 🚨 ---
       if (signal.score >= 5 && !cooldownPacks.has(id)) {
         alertsToFire.push(packData);
         logsToInsert.push({
@@ -236,68 +251,97 @@ export default async function handler(req, res) {
           alert_type: signal.score === 6 ? 'strong_buy' : 'buy',
           fired_at: new Date().toISOString()
         });
+
+        if (tgToken) {
+          const msg = `🚨 *PACKPULSE ${signal.action.replace(/[^A-Za-z\s]/g, '').trim()}* 🚨\n\n📦 *${packName}*\n💰 Pack Price: $${packPrice}\n📈 Raw EV: ${evRatio.toFixed(2)}x\n💵 Buyback Cash: ${buybackEv.toFixed(2)}x\n\n_Engine Notes: ${signal.reason}_\n\n⚡️ [Rip on Courtyard](https://courtyard.io/vending-machine/${id})\n🖥 [Analyze on PackPulse](https://packpulse.app/?pack=${id})`;
+          
+          for (const user of proUsers) {
+            fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chat_id: user.telegram_chat_id, text: msg, parse_mode: 'Markdown', disable_web_page_preview: true })
+            }).catch(e => console.error(e));
+          }
+        }
       }
     }
 
-    // --- 🚀 NEW SAAS BROADCAST ENGINE 🚀 ---
-    if (alertsToFire.length > 0 && tgToken) {
-      
-      // 1. Fetch all users who have linked a Telegram account
-      const usersRes = await fetch(`${SB}/rest/v1/users?select=telegram_chat_id,sub_status&telegram_chat_id=not.is.null`, { headers: dbH });
-      let allUsers = usersRes.ok ? await usersRes.json() : [];
-      if (!Array.isArray(allUsers)) allUsers = [];
+    // --- ⏳ FREE DELAYED ALERTS (15 MINS LATER) 🚀 ---
+    if (tgToken && freeUsers.length > 0) {
+       // Look for alerts that fired exactly between 15 and 16 minutes ago
+       const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
+       const sixteenMinsAgo = new Date(Date.now() - 16 * 60 * 1000);
+       
+       const delayedAlerts = recentAlerts.filter(a => {
+          const firedAt = new Date(a.fired_at);
+          return firedAt <= fifteenMinsAgo && firedAt > sixteenMinsAgo && a.alert_type !== 'hindsight';
+       });
 
-      // 2. Separate into Tiers
-      const proUsers = allUsers.filter(u => u.sub_status === 'active');
-      const freeUsers = allUsers.filter(u => u.sub_status !== 'active');
+       for (const alert of delayedAlerts) {
+          const packObj = packs.find(p => p.id === alert.pack_id);
+          if (!packObj) continue;
+          
+          const fomoMsg = `📉 *You just missed a high-profit pack window.* \n\n15 minutes ago, our quant engine detected a massive EV spike on *${packObj.name}*.\n\nPro users were alerted instantly. By the time you read this, the pool might be depleted.\n\n⚡️ [Upgrade to PRO for instant sniper alerts](https://packpulse.app/?upgrade=1)\n🖥 [View Market on PackPulse](https://packpulse.app)`;
 
-      // (Founder Safety Lock: Always force your ID into the Pro list so you never miss test alerts)
-      if (!proUsers.find(u => u.telegram_chat_id === tgChatId)) {
-        proUsers.push({ telegram_chat_id: tgChatId });
-      }
-
-      for (const p of alertsToFire) {
-        const msg = `🚨 *PACKPULSE ${p.signal.action.replace(/[^A-Za-z\s]/g, '').trim()} ALERT* 🚨\n\n📦 *${p.name}*\n💰 Pack Price: $${p.price}\n📈 Raw EV: ${p.evRatio.toFixed(2)}x\n💵 Buyback Cash: ${p.buybackEv.toFixed(2)}x\n📊 Tracking ${p.pullCount} verified pulls.\n\n_Engine Notes: ${p.signal.reason}_\n\n[Snipe it on Courtyard!](https://courtyard.io/vending-machine/${p.id})`;
-
-        // 3. FIRE INSTANT ALERTS TO PRO USERS
-        for (const user of proUsers) {
-          fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: user.telegram_chat_id,
-              text: msg,
-              parse_mode: 'Markdown',
-              disable_web_page_preview: true
-            })
-          }).catch(e => console.error("Telegram error:", e));
-        }
-
-        // 4. SCHEDULE DELAYED FOMO ALERTS FOR FREE/EXPIRED USERS
-        // Formula: (Buyback EV * Pack Price) - Pack Price = Net Profit Missed
-        const missedProfit = (p.buybackEv * p.price) - p.price;
-
-        if (missedProfit > 5 && freeUsers.length > 0) {
-          const fomoMsg = `📉 *You just missed $${missedProfit.toFixed(2)} profit.* \n\n15 minutes ago, our quant engine detected a massive restock on *${p.name}*.\n\nPro users were alerted instantly. By the time you read this, the pool is likely depleted.\n\n⚡️ [Upgrade to Pro to get instant sniper alerts](https://packpulse.app/?upgrade=1)`;
-
-          setTimeout(() => {
-            for (const user of freeUsers) {
-              fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+          for (const user of freeUsers) {
+             fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  chat_id: user.telegram_chat_id,
-                  text: fomoMsg,
-                  parse_mode: 'Markdown',
-                  disable_web_page_preview: true
-                })
-              }).catch(e => console.error("Telegram error:", e));
-            }
-          }, 15 * 60 * 1000); // 15 minute delay
-        }
-      }
+                body: JSON.stringify({ chat_id: user.telegram_chat_id, text: fomoMsg, parse_mode: 'Markdown', disable_web_page_preview: true })
+             }).catch(e => console.error(e));
+          }
+       }
+    }
 
-      // SAVE TO DATABASE TO LOCK THE COOLDOWN
+    // --- 🤯 HINDSIGHT FOMO ALERTS 🚀 ---
+    if (tgToken) {
+       const hindsightLogs = [];
+       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+
+       for (const pull of liveRows) {
+          const packPrice = getPrice({}, pull.pack_slug);
+          
+          // Check if it's a massive hit (>2.5x ROI)
+          if (pull.fmv_usd >= packPrice * 2.5) { 
+             
+             // Check if we alerted this pack recently
+             const wasAlerted = recentAlerts.find(a => a.pack_id === pull.pack_slug && new Date(a.fired_at) > oneHourAgo && a.alert_type !== 'hindsight');
+             
+             if (wasAlerted) {
+                // Check if we already sent a hindsight alert for this exact card ID to prevent spam
+                const alreadySent = recentAlerts.find(a => a.alert_type === 'hindsight' && a.pack_id === pull.collectible_id);
+                
+                if (!alreadySent) {
+                   const packName = packs.find(p => p.id === pull.pack_slug)?.name || pull.pack_slug;
+                   const minsAgo = Math.floor((new Date() - new Date(wasAlerted.fired_at)) / 60000);
+                   
+                   const hindsightMsg = `🤯 *MASSIVE PULL DETECTED* 🤯\n\nSomeone just pulled a *$${pull.fmv_usd}* card from *${packName}*!\n\nWe alerted Pro users to buy this pack ${minsAgo} minutes ago. If you were Pro, this could have been yours.\n\n⚡️ [Don't miss the next one. Upgrade to PRO.](https://packpulse.app/?upgrade=1)`;
+
+                   const allChatIds = [...proUsers, ...freeUsers];
+                   for (const user of allChatIds) {
+                      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+                         method: 'POST',
+                         headers: { 'Content-Type': 'application/json' },
+                         body: JSON.stringify({ chat_id: user.telegram_chat_id, text: hindsightMsg, parse_mode: 'Markdown', disable_web_page_preview: true })
+                      }).catch(e => console.error(e));
+                   }
+
+                   hindsightLogs.push({
+                      pack_id: pull.collectible_id, // Store collectible ID so we never send this exact card again
+                      endpoint: 'telegram_bot',
+                      ev_ratio: pull.fmv_usd,
+                      alert_type: 'hindsight',
+                      fired_at: new Date().toISOString()
+                   });
+                }
+             }
+          }
+       }
+       if (hindsightLogs.length > 0) logsToInsert.push(...hindsightLogs);
+    }
+
+    // SAVE ALERT LOGS TO DATABASE
+    if (logsToInsert.length > 0) {
       await fetch(`${SB}/rest/v1/alert_logs`, {
         method: 'POST',
         headers: { ...dbH, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
