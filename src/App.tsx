@@ -303,7 +303,7 @@ function EVChart({pack, histData}:{pack:any; histData:HistData}){
   );
 }
 
-// 🚀 MASTER CSS: STACKED BUTTONS, PERFECT SCROLLING, NO OVERLAPS 🚀
+// 🚀 MASTER CSS: FIXING BUTTON SQUISHING AND ALIGNMENT 🚀
 const CSS=`
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -343,9 +343,12 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .pull-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:12px; width: 100%; }
 .budget-grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:10px; }
 
-/* Desktop Layouts */
-.hero-row { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:10px; }
-.hero-buttons { display:flex; gap: 10px; flex-shrink:0; flex-direction: row; }
+/* 🎯 PC Hero Buttons Fix 🎯 */
+.hero-row { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:10px; }
+.hero-buttons { display:flex; gap: 12px; flex-shrink:0; align-items: center; }
+.hero-btn { padding:10px 20px; font-weight:800; font-size:13px; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; flex-shrink:0; white-space:nowrap; border-radius:10px; transition: opacity 0.2s; }
+.hero-btn:hover { opacity: 0.8; }
+
 .mobile-pack-header { padding: 16px 24px; border-bottom: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 16px; position: sticky; top: 0; background: rgba(6,6,8,0.9); backdrop-filter: blur(10px); z-index: 10; }
 
 /* Chart PC height */
@@ -376,19 +379,15 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .feed-card{border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:11px 13px;display:flex;gap:10px;align-items:flex-start;background:#0d1220;transition:background .15s; box-sizing:border-box; width: 100%;}
 .feed-card:hover{background:#111827}
 
-.b-btn{padding:6px 16px;border:1px solid rgba(255,255,255,.08);border-radius:20px;font-size:11px;cursor:pointer;background:transparent;color:rgba(255,255,255,.4);font-family:'Space Mono',monospace;transition:all .15s;font-weight:700}
-.b-btn.on{border-color:rgba(0,255,136,.35);color:#00ff88;background:rgba(0,255,136,.07)}
-
 .toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* 📱 STRICT MOBILE RENDERING (Fixing Buttons, Cuts, and Spacing) 📱 */
+/* 📱 STRICT MOBILE RENDERING (Fixing Mobile Splitting) 📱 */
 @media(max-width:768px){
   .mobile-main-area { display: block !important; overflow-y: auto !important; padding-bottom: 70px; }
   .main-content-area { display: block !important; overflow: visible !important; }
   
-  /* CRITICAL PADDING FIX FOR MOBILE CARDS */
   .inner-scroll-area { overflow-y: visible !important; padding: 12px 16px !important; width: 100%; box-sizing: border-box; overflow-x: hidden; }
   
   .nav { padding: 0 10px; gap: 6px; height: 52px; overflow-x: auto; }
@@ -408,10 +407,10 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .mobile-nav-btn.on { color: #00ff88; }
   .mobile-nav-btn span { font-size: 16px; }
 
-  /* 🎯 HERO FIX: Text forced above, buttons side-by-side below */
+  /* 🎯 Hero Section Mobile Layout - Side by Side buttons */
   .hero-row { flex-direction: column !important; align-items: flex-start !important; gap: 14px !important; margin-bottom: 16px !important; }
   .hero-buttons { width: 100%; display: flex; flex-direction: row !important; flex-wrap: nowrap !important; gap: 10px; }
-  .hero-buttons a { flex: 1; justify-content: center; text-align: center; box-sizing: border-box; padding: 12px 8px !important; font-size: 12px !important; white-space: nowrap; }
+  .hero-btn { flex: 1; padding: 12px 8px !important; font-size: 12px !important; }
   .hero-title { font-size: clamp(28px, 8vw, 36px) !important; white-space: normal !important; line-height: 1 !important; margin-bottom: 4px !important; }
   
   .hero-stats-grid { display: flex !important; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; scrollbar-width: none;}
@@ -433,11 +432,9 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .mobile-pack-header > div { flex: 1; text-align: center; }
   .mobile-pack-header h1 { font-size: 18px !important; }
 
-  /* GATHERING DATA fluid text fix */
   .pack-stat-boxes { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
   .pack-stat-val { font-size: clamp(16px, 5vw, 22px) !important; word-wrap: break-word; hyphens: auto; line-height: 1.1; }
   
-  /* Budget 2x2 grid fix */
   .budget-grid-4 { grid-template-columns: 1fr 1fr !important; }
 
   /* Dominant Mobile Chart */
@@ -576,6 +573,7 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           <div className="pack-stat-boxes" style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
             <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center', minWidth:0}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>SIGNAL</div>
+              {/* Fluid font scaling for Gathering Data */}
               <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M, fontSize: 24}}>{d.action}</div>
               <div style={{fontSize:11, color:d.c, opacity:0.8, marginTop:8}}>{d.reason}</div>
             </div>
@@ -726,7 +724,7 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
 }
 
 function Dashboard(){
-  const {data,isLoading,refetch, isError}=useCourtyardData();
+  const {data,isLoading,refetch}=useCourtyardData();
   const {user, isLoaded:authLoaded} = useUser();
   const {openSignIn} = useClerk();
   const isPro = !!(user?.publicMetadata?.plan && user.publicMetadata.plan !== 'free');
@@ -1008,34 +1006,23 @@ function Dashboard(){
 
         <main className="main-content-area" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           
-          {/* CRITICAL ERROR STATE FOR VERCEL BACKEND CRASH */}
-          {isError && (
-            <div style={{flex:1, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:40, textAlign:'center'}}>
-              <div style={{fontSize: 40, marginBottom: 10}}>⚠️</div>
-              <h2 style={{fontSize: 22, fontWeight: 800, color: '#ff3860', marginBottom: 10}}>Backend Connection Failed</h2>
-              <p style={{fontSize: 14, color: 'rgba(255,255,255,0.6)', maxWidth: 400, lineHeight: 1.5, ...M}}>
-                Your frontend is working perfectly, but the Vercel server crashed. This happens when <span style={{color:'#fff'}}>TELEGRAM_BOT_TOKEN</span> is missing from your Vercel Environment Variables. Add the token in Vercel and redeploy to fix this instantly.
-              </p>
-            </div>
-          )}
+          {isLoading && (<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
 
-          {isLoading && !isError && (<div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}><div style={{fontSize:32}}>⚡</div><div style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.3)"}}>Loading live Courtyard data...</div></div>)}
-
-          {!isLoading && !isError && sel ? (
+          {!isLoading && sel ? (
              <FullPackPage sel={sel} isPro={isPro} alerts={alerts} histData={histData} allPulls={data?.recentPulls || []} onClose={()=>setSel(null)} onUpgrade={()=>setShowUpgrade(true)} onToggleAlert={toggleAlert} />
-          ) : (!isLoading && !isError && data) && (
+          ) : (!isLoading && data) && (
              <>
                {view==="packs"&&(
                  <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
                    <div style={{padding:"16px 14px",borderBottom:"1px solid rgba(255,255,255,.07)",background:"#0a0e16",flexShrink:0}}>
                      <div className="hero-row">
                        <div style={{flex:1}}>
-                         <h1 className="hero-title" style={{fontWeight:800,color:"#fff",fontFamily:"'Syne',sans-serif", margin:0}}>Stop buying packs blind.</h1>
+                         <h1 className="hero-title" style={{fontWeight:800,color:"#fff",fontFamily:"'Syne',sans-serif"}}>Stop buying packs blind.</h1>
                          <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
                        </div>
                        <div className="hero-buttons">
-                         <a href={telegramLink} target="_blank" rel="noreferrer" style={{background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,textDecoration:"none",display:"flex",alignItems:"center",gap:6}}>📲 Telegram Alerts</a>
-                         {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,textDecoration:"none",display:"flex",alignItems:"center"}}>Rip a Pack ↗</a>}
+                         <a href={telegramLink} target="_blank" rel="noreferrer" className="hero-btn" style={{background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",color:"#4f8fff"}}>📲 Telegram Alerts</a>
+                         {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" className="hero-btn" style={{background:"#00ff88",color:"#000"}}>Rip a Pack ↗</a>}
                        </div>
                      </div>
                      <div className="hero-stats-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
