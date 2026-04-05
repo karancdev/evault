@@ -19,6 +19,7 @@
     "vite": "^7.2.4"
   },
   "dependencies": {
+    "@clerk/clerk-sdk-node": "^5.1.6",
     "@paddle/paddle-js": "^1.2.0",
     "@clerk/clerk-react": "^5.20.0",
     "@supabase/supabase-js": "^2.39.0",
