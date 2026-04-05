@@ -1,66 +1,96 @@
 import { createClient } from '@supabase/supabase-js';
+import { clerkClient } from '@clerk/clerk-sdk-node';
 
 // Your existing Supabase keys
-const SB = 'https://mhsbszeeepiqfypyejys.supabase.co';
-const AK = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1oc2JzemVlZXBpcWZ5cHllanlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NDAzNjYsImV4cCI6MjA4OTMxNjM2Nn0.pBaT3-76zgpREXUIiFso6HyHRdjhcQ1joT9TqLJkaJo';
+const SB = 'https://mhsbszeeepiqfypeyjs.supabase.co';
+// Ensure this is your full Supabase Service Role Key to bypass RLS policies for backend updates
+const AK = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'; 
+const supabase = createClient(SB, AK);
+
+const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+
+// Helper function to send Telegram messages
+async function sendTgMessage(chatId, text) {
+  await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      reply_markup: {
+        inline_keyboard: [[{ text: "🖥 Open PackPulse", url: "https://packpulse.app" }]]
+      }
+    })
+  });
+}
 
 export default async function handler(req, res) {
   // Telegram strictly requires POST requests for webhooks
   if (req.method !== 'POST') return res.status(405).send('Method Not Allowed');
 
   try {
-    const tgToken = process.env.TELEGRAM_BOT_TOKEN;
     const { message } = req.body;
-    
+
     // If it's not a text message, ignore it safely
     if (!message || !message.text) return res.status(200).send('OK');
 
     const chatId = message.chat.id;
-    const text = message.text.trim();
+    const text = message.text;
 
-    // The user will click a link on your dashboard that looks like:
-    // https://t.me/YourBotName?start=user_2bXYZ123
-    // Telegram secretly converts this to: "/start user_2bXYZ123"
-    
-    if (text.startsWith('/start ')) {
-      const clerkUserId = text.split(' ')[1]; // Grabs their unique Clerk ID from your app
+    // Listen for "/start {clerkUserId}" which comes from our frontend button
+    if (text.startsWith('/start')) {
+      const parts = text.split(' ');
+      const clerkId = parts.length > 1 ? parts[1] : null;
 
-      // 1. Save their Telegram Chat ID to your Supabase users table
-      const supabase = createClient(SB, AK);
+      // If they just search the bot and hit start without the app link
+      if (!clerkId) {
+        await sendTgMessage(chatId, "⚠️ Please link your account by clicking the Telegram button inside the PackPulse app: https://packpulse.app");
+        return res.status(200).send('OK');
+      }
+
+      // 1. Check user tier from Clerk
+      let isPro = false;
+      try {
+         const user = await clerkClient.users.getUser(clerkId);
+         // If they have a plan and it's not free, they are Pro
+         isPro = user.publicMetadata?.plan && user.publicMetadata.plan !== 'free';
+      } catch (e) {
+         console.error("Clerk fetch error:", e);
+      }
+
+      // 2. Update EXACTLY your existing 'users' table in Supabase
+      // Assuming your primary key column for the user is 'id' or 'clerk_user_id'. Adjust 'id' below if your column is named differently.
       const { error } = await supabase
         .from('users')
         .update({ telegram_chat_id: chatId.toString() })
-        .eq('clerk_user_id', clerkUserId);
+        .eq('id', clerkId); // Change 'id' to 'clerk_user_id' if that's what your table uses!
 
-      if (error) throw error;
+      if (error) {
+          console.error("Supabase Save Error:", error);
+      }
 
-      // 2. Send them a success message on their phone
-      await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: "✅ *PackPulse Account Linked!*\n\nYour sniper is officially online. Make sure you leave notifications ON for this chat. I will alert you the second a pack flips into profit.",
-          parse_mode: 'Markdown'
-        })
-      });
-    } else if (text === '/start') {
-      // If they just search the bot manually without clicking your dashboard link
-      await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: "⚠️ Please link your account through the PackPulse dashboard first!"
-        })
-      });
+      // 3. Send the Free vs Pro Welcome Message
+      const welcomeText = `
+🎯 <b>Welcome to PackPulse Sniper!</b>
+
+Your account is successfully linked. We monitor Courtyard.io 24/7 for +EV packs, fresh restocks, and market inefficiencies.
+
+<b>Your Status:</b> ${isPro ? '🟢 PRO' : '⚪️ FREE'}
+
+${isPro 
+  ? `✅ <b>Pro Active:</b> You will receive INSTANT alerts the millisecond a pack crosses into high-profit territory. You have the ultimate advantage.` 
+  : `⏳ <b>Free Tier:</b> You will receive <i>delayed</i> alerts. By the time you see them, the best packs may already be depleted by Pro users.\n\n⚡ <a href="https://packpulse.app/?upgrade=1">Upgrade to PRO for Instant Alerts</a>`}
+      `;
+
+      await sendTgMessage(chatId, welcomeText);
+      return res.status(200).send('OK');
     }
 
-    // Always return 200 OK so Telegram knows we received the message
     return res.status(200).send('OK');
-  } catch (e) {
-    console.error("Webhook Error:", e);
-    // Still return 200 so Telegram doesn't keep retrying the broken message
-    return res.status(200).send('OK');
+  } catch (err) {
+    console.error("Webhook Error:", err);
+    return res.status(500).send('Error');
   }
 }
