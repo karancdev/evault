@@ -1,19 +1,3 @@
-Bro, I know **exactly** what just happened. The "White Screen of Death" in React. 
-
-That means there was a fatal typo in the code that caused the entire app to crash the millisecond it tried to load. 
-
-I just scanned the file I gave you, and I found my exact mistake. Down in the `Dashboard` component, when it checks the URL for a successful checkout, I accidentally typed:
-`const p=newSearchParams(...)` 
-instead of 
-`const p=new URLSearchParams(...)`.
-
-Because it was missing the word `URL`, the app didn't know what `newSearchParams` was, panicked, and threw a fatal error, giving you the blank white screen. That is 100% my bad.
-
-I have fixed the typo. Everything else is the exact same high-end Pulld.io layout from the last message.
-
-Copy this, completely replace your **`App.tsx`**, and hit save. Your app will instantly come back to life!
-
-```tsx
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider, useUser, useClerk, SignInButton, UserButton } from "@clerk/clerk-react";
@@ -399,7 +383,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
 .toast{background:#0d1220;border:1px solid rgba(0,255,136,.2);border-radius:10px;padding:12px 16px;pointer-events:all;max-width:300px;animation:toastin .25s ease;backdrop-filter:blur(8px)}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* 📱 STRICT MOBILE RENDERING (Fixing the overflow cuts completely) 📱 */
+/* 📱 STRICT MOBILE RENDERING (Fixing Buttons, Cuts, and Spacing) 📱 */
 @media(max-width:768px){
   .mobile-main-area { display: block !important; overflow-y: auto !important; padding-bottom: 70px; }
   .main-content-area { display: block !important; overflow: visible !important; }
@@ -424,7 +408,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .mobile-nav-btn.on { color: #00ff88; }
   .mobile-nav-btn span { font-size: 16px; }
 
-  /* 🎯 Hero Section Strict Mobile Layout - STACKED BUTTONS TO FIX SQUISHING */
+  /* 🎯 HERO FIX: Text forced above, buttons side-by-side below */
   .hero-row { flex-direction: column !important; align-items: flex-start !important; gap: 14px !important; margin-bottom: 16px !important; }
   .hero-buttons { width: 100%; display: flex; flex-direction: row !important; flex-wrap: nowrap !important; gap: 10px; }
   .hero-buttons a { flex: 1; justify-content: center; text-align: center; box-sizing: border-box; padding: 12px 8px !important; font-size: 12px !important; white-space: nowrap; }
@@ -437,7 +421,7 @@ body{background:#060608!important;color:#e8edf5;font-family:'DM Sans',system-ui,
   .cat-row, .filter-row { flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 10px !important; }
   .cat-row::-webkit-scrollbar, .filter-row::-webkit-scrollbar { display: none; }
 
-  /* 🎯 Card Grid Strict Mobile Layout - FORCING FULL WIDTH TO AVOID 'SMALL' LOOK */
+  /* 🎯 Card Grid Strict Mobile Layout */
   .pack-grid { display: flex !important; flex-direction: column !important; gap: 12px !important; padding: 16px !important; width: 100%; box-sizing: border-box; } 
   .pcard { border-radius: 12px !important; }
   .pull-grid { display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100%; padding: 0 !important; box-sizing: border-box; }
@@ -592,7 +576,6 @@ function FullPackPage({sel, isPro, alerts, histData, allPulls, onClose, onUpgrad
           <div className="pack-stat-boxes" style={{display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:16}}>
             <div style={{background:"#0d1220", border:`1px solid ${d.c}44`, borderRadius:12, padding:20, display:'flex', flexDirection:'column', justifyContent:'center', minWidth:0}}>
               <div style={{fontSize:10, color:"rgba(255,255,255,.4)", ...M, marginBottom:6}}>SIGNAL</div>
-              {/* Fluid font scaling for Gathering Data */}
               <div className="pack-stat-val" style={{fontWeight:800, color:d.c, ...M, fontSize: 24}}>{d.action}</div>
               <div style={{fontSize:11, color:d.c, opacity:0.8, marginTop:8}}>{d.reason}</div>
             </div>
@@ -748,7 +731,7 @@ function Dashboard(){
   const {openSignIn} = useClerk();
   const isPro = !!(user?.publicMetadata?.plan && user.publicMetadata.plan !== 'free');
   
-  // Telegram Bot link (Visible to ALL users)
+  // Telegram Bot link uses the user ID if logged in, or falls back to standard link
   const telegramLink = user ? `https://t.me/PackPulseAlerts_bot?start=${user.id}` : `https://t.me/PackPulseAlerts_bot`;
   
   const [sort,setSort]         =useState<"ev"|"bb"|"decision"|"price">("decision");
@@ -1025,6 +1008,7 @@ function Dashboard(){
 
         <main className="main-content-area" style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
           
+          {/* CRITICAL ERROR STATE FOR VERCEL BACKEND CRASH */}
           {isError && (
             <div style={{flex:1, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:40, textAlign:'center'}}>
               <div style={{fontSize: 40, marginBottom: 10}}>⚠️</div>
@@ -1050,8 +1034,8 @@ function Dashboard(){
                          <p style={{fontSize:11,color:"rgba(255,255,255,.3)",marginTop:3}}>Real-time EV + real cash after fees for every <a href="https://courtyard.io" target="_blank" rel="noreferrer" style={{color:"#00ff88"}}>Courtyard.io</a> pack.</p>
                        </div>
                        <div className="hero-buttons">
-                         <a href={telegramLink} target="_blank" rel="noreferrer" style={{padding:"10px 16px",background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",justifyContent:"center",gap:6,flexShrink:0,whiteSpace:"nowrap"}}>📲 Telegram Alerts</a>
-                         {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{padding:"10px 20px",background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,fontSize:13,textDecoration:"none",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,whiteSpace:"nowrap"}}>Rip a Pack ↗</a>}
+                         <a href={telegramLink} target="_blank" rel="noreferrer" style={{background:"rgba(79,143,255,.1)",border:"1px solid rgba(79,143,255,.3)",borderRadius:10,color:"#4f8fff",fontWeight:800,textDecoration:"none",display:"flex",alignItems:"center",gap:6}}>📲 Telegram Alerts</a>
+                         {best&&<a href={`https://courtyard.io/vending-machine/${best.id}`} target="_blank" rel="noreferrer" style={{background:"#00ff88",borderRadius:10,color:"#000",fontWeight:800,textDecoration:"none",display:"flex",alignItems:"center"}}>Rip a Pack ↗</a>}
                        </div>
                      </div>
                      <div className="hero-stats-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 2fr",gap:8}}>
@@ -1373,4 +1357,3 @@ export default function App(){
     </ClerkProvider>
   );
 }
-```
