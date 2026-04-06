@@ -77,7 +77,7 @@ export default async function handler(req, res) {
 Your account is successfully linked. We monitor Courtyard.io 24/7 for +EV packs, fresh restocks, and market inefficiencies.
 
 <b>Your Status:</b> ${isPro ? '🟢 PRO' : '⚪️ FREE'}
-<b>Debug ID Received:</b> ${clerkId}
+
 ${isPro 
   ? `✅ <b>Pro Active:</b> You will receive INSTANT alerts the millisecond a pack crosses into high-profit territory. You have the ultimate advantage.` 
   : `⏳ <b>Free Tier:</b> You will receive <i>delayed</i> alerts. By the time you see them, the best packs may already be depleted by Pro users.\n\n⚡ <a href="https://packpulse.app/?upgrade=1">Upgrade to PRO for Instant Alerts</a>`}
