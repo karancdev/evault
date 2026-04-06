@@ -61,11 +61,11 @@ export default async function handler(req, res) {
       }
 
       // 2. Update EXACTLY your existing 'users' table in Supabase
-      // Assuming your primary key column for the user is 'id' or 'clerk_user_id'. Adjust 'id' below if your column is named differently.
+      // 🛑 THE FIX: Switched 'id' to 'clerk_user_id' so it matches your Supabase table perfectly!
       const { error } = await supabase
         .from('users')
         .update({ telegram_chat_id: chatId.toString() })
-        .eq('id', clerkId); // Change 'id' to 'clerk_user_id' if that's what your table uses!
+        .eq('clerk_user_id', clerkId); 
 
       if (error) {
           console.error("Supabase Save Error:", error);
