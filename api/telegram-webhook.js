@@ -1,11 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { clerkClient } from '@clerk/clerk-sdk-node';
 
-// Your existing Supabase keys
-const SB = 'https://mhsbszeeepiqfypeyjs.supabase.co';
-// Ensure this is your full Supabase Service Role Key to bypass RLS policies for backend updates
-const AK = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'; 
-const supabase = createClient(SB, AK);
+// 🛑 THE NEW FIX: Using Vercel Environment Variables directly to prevent the ENOTFOUND DNS error!
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
 const tgToken = process.env.TELEGRAM_BOT_TOKEN;
 
@@ -61,7 +60,7 @@ export default async function handler(req, res) {
       }
 
       // 2. Update EXACTLY your existing 'users' table in Supabase
-      // 🛑 THE FIX: Switched 'id' to 'clerk_user_id' so it matches your Supabase table perfectly!
+      // 🛑 THE OLD FIX: Switched 'id' to 'clerk_user_id' so it matches your Supabase table perfectly!
       const { error } = await supabase
         .from('users')
         .update({ telegram_chat_id: chatId.toString() })
