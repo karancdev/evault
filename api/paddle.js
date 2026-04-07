@@ -19,22 +19,32 @@ export default async function handler(req, res) {
 
     console.log("Webhook received:", body.event_type);
 
-    // 2. Only act if it's a successful subscription
-    if (body.event_type === 'subscription.created' || body.event_type === 'subscription.updated') {
-      const clerkUserId = body.data.custom_data?.clerkUserId;
+    const eventType = body.event_type;
+    const clerkUserId = body.data?.custom_data?.clerkUserId;
+    const subId = body.data?.id; // The actual Subscription ID from Paddle!
 
-      if (clerkUserId) {
+    if (!clerkUserId) {
+        console.log("No Clerk ID found. Skipping.");
+        return res.status(200).send('OK');
+    }
+
+    // 2. UPGRADE LOGIC (New Subscription or Renewal)
+    if (eventType === 'subscription.created' || eventType === 'subscription.updated' || eventType === 'subscription.activated') {
+      const subStatus = body.data?.status;
+
+      // Only upgrade if Paddle says their payment is actually active
+      if (subStatus === 'active' || subStatus === 'trialing') {
         console.log(`Unlocking Pro for: ${clerkUserId}`);
         
-        // UPDATE SUPABASE
+        // UPDATE SUPABASE (Store the subId so Telegram knows they are Pro!)
         const { error: dbError } = await supabase
           .from('users')
-          .update({ plan: 'pro', sub_status: 'active' })
+          .update({ plan: 'pro', sub_status: 'active', ls_subscription_id: subId })
           .eq('clerk_user_id', clerkUserId);
 
         if (dbError) throw dbError;
 
-        // UPDATE CLERK (So the UI unlocks instantly)
+        // UPDATE CLERK (Unlocks the website instantly)
         const clerkRes = await fetch(`https://api.clerk.com/v1/users/${clerkUserId}/metadata`, {
           method: 'PATCH',
           headers: {
@@ -44,8 +54,33 @@ export default async function handler(req, res) {
           body: JSON.stringify({ public_metadata: { plan: 'pro' } })
         });
 
-        if (!clerkRes.ok) console.error("Clerk update failed");
+        if (!clerkRes.ok) console.error("Clerk upgrade failed");
       }
+    } 
+    
+    // 3. DOWNGRADE LOGIC (Canceled or Payment Failed)
+    else if (eventType === 'subscription.canceled' || eventType === 'subscription.past_due') {
+      console.log(`Downgrading to Free for: ${clerkUserId}`);
+      
+      // UPDATE SUPABASE (Wipe the subId so Telegram moves them back to Free!)
+      const { error: dbError } = await supabase
+        .from('users')
+        .update({ plan: 'free', sub_status: 'inactive', ls_subscription_id: null })
+        .eq('clerk_user_id', clerkUserId);
+
+      if (dbError) throw dbError;
+
+      // UPDATE CLERK (Blurs the website instantly)
+      const clerkRes = await fetch(`https://api.clerk.com/v1/users/${clerkUserId}/metadata`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.CLERK_SECRET_KEY}`
+        },
+        body: JSON.stringify({ public_metadata: { plan: 'free' } })
+      });
+
+      if (!clerkRes.ok) console.error("Clerk downgrade failed");
     }
 
     return res.status(200).send('OK');
