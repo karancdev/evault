@@ -713,7 +713,30 @@ function BestPackCard({pack, isPro}:{pack:Pack, isPro:boolean}){
 }
 
 function Dashboard(){
-  const {data,isLoading,refetch}=useCourtyardData();
+  const { data: rawData, isLoading, refetch } = useCourtyardData();
+  
+  // 🚨 NUKE WATCHES FROM THE DATA 🚨
+  const data = useMemo(() => {
+    if (!rawData) return null;
+    
+    // Filter out any pack in the watches category
+    const cleanPacks = rawData.packs.filter(p => 
+      p.category?.toLowerCase() !== 'watches' && 
+      p.category?.toLowerCase() !== 'watch'
+    );
+    
+    // Recalculate the top header stats so the fake watch data doesn't skew your averages
+    const posEV = cleanPacks.filter(p => p.evRatio >= 1).length;
+    const avgEV = cleanPacks.length > 0 ? (cleanPacks.reduce((sum, p) => sum + p.evRatio, 0) / cleanPacks.length) : 0;
+    
+    return {
+      ...rawData,
+      packs: cleanPacks,
+      posEV,
+      avgEV
+    };
+  }, [rawData]);
+
   const {user, isLoaded:authLoaded} = useUser();
   const {openSignIn} = useClerk();
   const isPro = !!(user?.publicMetadata?.plan && user.publicMetadata.plan !== 'free');
