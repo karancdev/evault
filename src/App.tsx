@@ -899,6 +899,29 @@ function Dashboard(){
 
   const budgetPacks=(b:number)=>data?.packs.filter(p=>p.price<=b).sort((a,c)=>decScore(c)-decScore(a)).slice(0,3)??[];
 
+  // 🔥 THE NEW PADDLE BILLING PORTAL FUNCTION 🔥
+  const handleManageSubscription = async () => {
+    if (!user) return;
+    try {
+      addToast("Loading secure billing portal...", "ok"); 
+      
+      const res = await fetch('/api/portal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clerkUserId: user.id })
+      });
+      const portalData = await res.json();
+      
+      if (portalData.url) {
+        window.location.href = portalData.url; 
+      } else {
+        addToast("Could not open billing portal.", "err");
+      }
+    } catch (e) {
+      addToast("Error connecting to billing server.", "err");
+    }
+  };
+
   return(
     <div style={{display:"flex",flexDirection:"column",height:"100vh",background:"#060608",color:"#e8edf5"}}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
@@ -947,14 +970,14 @@ function Dashboard(){
           <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
             {!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{padding:"4px 10px",background:"rgba(0,255,135,.1)",border:"1px solid rgba(0,255,135,.3)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade</button>}
             
-            {/* 🔥 ADDED SUBSCRIPTION MANAGER BUTTON 🔥 */}
             <UserButton afterSignOutUrl="/" appearance={{elements:{userButtonAvatarBox:"w-7 h-7"}}}>
               {isPro && (
                 <UserButton.MenuItems>
+                  {/* 🔥 THE UPDATED BILLING MENU ACTION 🔥 */}
                   <UserButton.Action 
                     label="Manage Subscription" 
                     labelIcon={<span style={{fontSize: 14}}>💳</span>} 
-                    onClick={() => alert("Billing portal connection is being set up in API!")} 
+                    onClick={handleManageSubscription} 
                   />
                 </UserButton.MenuItems>
               )}
