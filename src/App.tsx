@@ -65,11 +65,8 @@ function urlBase64ToUint8Array(b64:string){
 
 function UpgradeModal({onClose}:{onClose:()=>void}){
   const {user} = useUser();
-  const [stats,setStats]   = useState<any>(null);
   const [paddle, setPaddle] = useState<Paddle>();
   const M={fontFamily:"'Space Mono',monospace"} as React.CSSProperties;
-
-  useEffect(()=>{ fetch("/api/founding-stats").then(r=>r.json()).then(setStats).catch(()=>{}); },[]);
 
   useEffect(() => {
     if (import.meta.env.VITE_PADDLE_CLIENT_TOKEN) {
@@ -93,14 +90,11 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
     });
   };
 
-  const price     = stats?.currentPrice ?? 29;
-  const remaining = stats?.foundingRemaining ?? 21;
-  const filled    = Math.max(0, 100 - remaining);
-  const pct       = Math.round((filled/100)*100);
+  const price = 29;
 
   return (
     <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:"12px"}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:"#0a0e16",border:"1px solid #1a2f45",borderRadius:16,width:"100%",maxWidth:440,overflow:"hidden",position:"relative"}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:"#0a0e16",border:"1px solid #1a2f45",borderRadius:16,width:"100%",maxWidth:440,overflow:"hidden",position:"relative",boxShadow:"0 20px 40px rgba(0,255,136,0.08)"}}>
         <div style={{padding:"20px 24px", borderBottom:"1px solid #1a2f45", display:"flex", justifyContent:"space-between", alignItems:"center"}}>
           <div style={{display:"flex",alignItems:"center",gap:8}}>
             <span style={{width:8,height:8,borderRadius:"50%",background:"#00ff88",display:"inline-block",boxShadow:"0 0 10px #00ff88"}}/>
@@ -108,53 +102,48 @@ function UpgradeModal({onClose}:{onClose:()=>void}){
           </div>
           <button onClick={onClose} style={{all:"unset" as any,cursor:"pointer",color:"rgba(255,255,255,.4)",fontSize:20,lineHeight:1}}>✕</button>
         </div>
-        <div style={{padding:"24px", background:"linear-gradient(180deg, rgba(0,255,136,0.05) 0%, rgba(10,14,22,0) 100%)"}}>
-          <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16}}>
+        
+        <div style={{padding:"30px 24px", background:"linear-gradient(180deg, rgba(0,255,136,0.05) 0%, rgba(10,14,22,0) 100%)"}}>
+          <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:8}}>
             <div>
               <div style={{display:"flex", alignItems:"baseline", gap:4}}>
-                <span style={{fontWeight:800,fontSize:42,color:"#fff",lineHeight:1,...M}}>${price}</span>
+                <span style={{fontWeight:800,fontSize:46,color:"#fff",lineHeight:1,...M}}>${price}</span>
                 <span style={{fontSize:14,color:"rgba(255,255,255,.4)",...M}}>/mo</span>
               </div>
-              <div style={{fontSize:11, color:"#00ff88", fontWeight:700, marginTop:6, ...M, background:"rgba(0,255,136,.1)", display:"inline-block", padding:"3px 8px", borderRadius:4}}>✓ EARLY ACCESS RATE LOCKED</div>
+              <div style={{fontSize:11, color:"#00ff88", fontWeight:700, marginTop:8, ...M, background:"rgba(0,255,136,.1)", display:"inline-block", padding:"4px 8px", borderRadius:4, border:"1px solid rgba(0,255,136,.2)"}}>✓ EARLY ACCESS RATE LOCKED</div>
             </div>
             <div style={{textAlign:"right", background:"#111827", padding:"8px 12px", borderRadius:8, border:"1px solid rgba(255,255,255,.05)"}}>
               <div style={{fontSize:9, color:"rgba(255,255,255,.4)", ...M, marginBottom:4}}>NEXT PRICE TIER</div>
               <div style={{fontSize:16, color:"#ff3860", fontWeight:700, textDecoration:"line-through", ...M}}>$49/mo</div>
             </div>
           </div>
-          <div style={{marginBottom:8}}>
-            <div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:6,...M}}>
-              <span style={{color:"rgba(255,255,255,.6)"}}><strong style={{color:"#fff"}}>{filled}/100</strong> Claimed</span>
-              <span style={{color:"#ffd166",fontWeight:700}}>Only {remaining} left</span>
-            </div>
-            <div style={{height:6,background:"#1a2f45",borderRadius:3,overflow:"hidden"}}>
-              <div style={{height:"100%",width:`${pct}%`,background:"#00ff88",borderRadius:3}}/>
-            </div>
-          </div>
         </div>
+
         <div style={{padding:"0 24px 24px"}}>
-          <div style={{fontSize:10,color:"rgba(255,255,255,.4)",letterSpacing:1.5,...M,marginBottom:12}}>EVERYTHING YOU GET</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          <div style={{fontSize:10,color:"rgba(255,255,255,.4)",letterSpacing:1.5,...M,marginBottom:16, borderBottom:"1px solid rgba(255,255,255,0.05)", paddingBottom: 8}}>EVERYTHING YOU GET</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr",gap:16}}>
             {[
-              {icon:"🎯",name:"Buyback EV",desc:"Real cash after fees"},{icon:"⚡",name:"Decision Engine",desc:"BUY/WAIT/SKIP signals"},
-              {icon:"📈",name:"Live Charts",desc:"Track market shifts"},{icon:"🔔",name:"Push Alerts",desc:"Get notified instantly"},
-              {icon:"💰",name:"Budget Advisor",desc:"Maximize your budget"},{icon:"📊",name:"Deep History",desc:"See past winning pulls"},
+              {icon:"📲",name:"Telegram Sniper Alerts",desc:"Instant notifications before pools deplete"},
+              {icon:"🎯",name:"Buyback EV & Odds",desc:"See real cash value after Courtyard fees"},
+              {icon:"⚡",name:"Live Decision Engine",desc:"Automated BUY / WAIT / SKIP signals"},
+              {icon:"💰",name:"Budget Advisor",desc:"Maximize the efficiency of your specific wallet"},
             ].map((f,i)=>(
-              <div key={i} style={{display:"flex",gap:8,alignItems:"flex-start"}}>
-                <span style={{fontSize:16,flexShrink:0}}>{f.icon}</span>
-                <div style={{minWidth:0}}><div style={{fontWeight:700,fontSize:11,color:"#fff",marginBottom:2}}>{f.name}</div><div style={{fontSize:10,color:"rgba(255,255,255,.4)",lineHeight:1.3}}>{f.desc}</div></div>
+              <div key={i} style={{display:"flex",gap:12,alignItems:"center"}}>
+                <span style={{fontSize:20,flexShrink:0, background:"rgba(255,255,255,0.03)", padding: 8, borderRadius: 8, border:"1px solid rgba(255,255,255,0.05)"}}>{f.icon}</span>
+                <div style={{minWidth:0}}><div style={{fontWeight:700,fontSize:13,color:"#fff",marginBottom:2}}>{f.name}</div><div style={{fontSize:11,color:"rgba(255,255,255,.4)",lineHeight:1.3}}>{f.desc}</div></div>
               </div>
             ))}
           </div>
         </div>
+        
         <div style={{padding:"20px 24px", borderTop:"1px solid #1a2f45", background:"#060608"}}>
           {user?(
-            <button onClick={handleUpgrade} disabled={!paddle} style={{width:"100%",padding:"14px",background:!paddle?"#1a2f45":"#00ff88",color:!paddle?"#fff":"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:!paddle?"not-allowed":"pointer",...M}}>
+            <button onClick={handleUpgrade} disabled={!paddle} style={{width:"100%",padding:"16px",background:!paddle?"#1a2f45":"#00ff88",color:!paddle?"#fff":"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:!paddle?"not-allowed":"pointer",...M, boxShadow:"0 4px 15px rgba(0,255,136,0.15)", transition:"all 0.2s"}}>
               {!paddle?"Loading Secure Checkout...":`Claim Your $${price}/mo Spot →`}
             </button>
           ):(
             <SignInButton mode="modal" forceRedirectUrl="/?upgrade=1">
-              <button style={{width:"100%",padding:"14px",background:"#00ff88",color:"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:"pointer",...M}}>Sign In to Upgrade →</button>
+              <button style={{width:"100%",padding:"16px",background:"#00ff88",color:"#000",border:"none",borderRadius:8,fontWeight:800,fontSize:14,cursor:"pointer",...M, boxShadow:"0 4px 15px rgba(0,255,136,0.15)"}}>Sign In to Upgrade →</button>
             </SignInButton>
           )}
         </div>
@@ -957,7 +946,20 @@ function Dashboard(){
         {authLoaded&&(user?(
           <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
             {!isPro&&<button onClick={()=>setShowUpgrade(true)} style={{padding:"4px 10px",background:"rgba(0,255,135,.1)",border:"1px solid rgba(0,255,135,.3)",borderRadius:5,fontSize:9,color:"#00ff88",cursor:"pointer",fontWeight:700,...M}}>⚡ Upgrade</button>}
-            <UserButton afterSignOutUrl="/" appearance={{elements:{userButtonAvatarBox:"w-7 h-7"}}}/>
+            
+            {/* 🔥 ADDED SUBSCRIPTION MANAGER BUTTON 🔥 */}
+            <UserButton afterSignOutUrl="/" appearance={{elements:{userButtonAvatarBox:"w-7 h-7"}}}>
+              {isPro && (
+                <UserButton.MenuItems>
+                  <UserButton.Action 
+                    label="Manage Subscription" 
+                    labelIcon={<span style={{fontSize: 14}}>💳</span>} 
+                    onClick={() => alert("Billing portal connection is being set up in API!")} 
+                  />
+                </UserButton.MenuItems>
+              )}
+            </UserButton>
+
           </div>
         ):(
           <SignInButton mode="modal">
@@ -1140,12 +1142,6 @@ function Dashboard(){
                     <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
                       <span style={{ fontWeight: 800, fontSize: 36, color: "#fff", ...M }}>$29</span>
                       <span style={{ fontSize: 14, color: "rgba(255,255,255,.3)", ...M }}>/mo</span>
-                    </div>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <div style={{ fontSize: 9, color: "#ff3860", fontWeight: 700, ...M }}> spots Claimed</div>
-                    <div style={{ height: 4, width: 120, background: "#1a2f45", borderRadius: 2, marginTop: 6, overflow: "hidden" }}>
-                      <div style={{ height: "100%", width: "79%", background: "#00ff88" }} />
                     </div>
                   </div>
                 </div>
