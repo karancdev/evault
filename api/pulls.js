@@ -8,6 +8,11 @@ const AK=process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6I
 const BB=0.9*0.94; 
 
 const EXACT_PRICES = {
+  // 🔥 The exact MTG overrides 🔥
+  'mtg-sealed-booster': 10,
+  'mtg-sealed-booster-2': 25,
+  'mtg-sealed-booster-3': 50,
+
   'pkmn-basic-pack': 10, 'pkmn-starter-pack': 25, 'pkmn-pro-pack': 50, 'pkmn-master-pack': 100,
   'pkmn-platinum-pack': 500, 'pkmn-diamond-pack': 1000, 'pkmn-legend-pack': 2500, 'pkmn-sakura': 99,
   'sealed-pokemon-booster': 10,
