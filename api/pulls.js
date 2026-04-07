@@ -199,9 +199,6 @@ export default async function handler(req, res) {
     const packs = [];
     const alertsToFire = [];
     const logsToInsert = [];
-    
-    let mtgCounter = 0;
-    const MTG_TIERS = [10, 25, 100]; 
 
     for(const vm of vms) {
       const id = vm.id;
@@ -210,11 +207,10 @@ export default async function handler(req, res) {
       let packPrice = getPrice(vm, id);
       let packName = vm.title ?? vm.name ?? id;
 
-      const isMtg = id.toLowerCase().includes('mtg-sealed-booster') || packName.toLowerCase().includes('sealed magic');
-      if (isMtg) {
-        packPrice = MTG_TIERS[mtgCounter] || packPrice; 
+      const isMtg = id.toLowerCase().includes('mtg') || packName.toLowerCase().includes('magic');
+      if (isMtg && !packName.includes('$')) {
+        // Safe labeling: dynamically using the actual fetched price without overriding it!
         packName = `Sealed Magic Booster ($${packPrice})`;
-        mtgCounter++;
       }
       
       const odds  = oddsMap[id]; 
