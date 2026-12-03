@@ -64,6 +64,12 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
   useEffect(()=>{
     fetch("/api/founding-stats").then(r=>r.json()).then(setStats).catch(()=>{});
     fetch("/api/landing-pulls").then(r=>r.json()).then(d=>setPulls(d.pulls??[])).catch(()=>{});
+    // [BUGSNAP-TEST-BUG] Auto-trigger a realistic EV feed sync error after 3.5s for testing BugSnap
+    const bugTimer = window.setTimeout(() => {
+      console.error("[PackPulse Live Feed] Failed to sync live EV odds: HTTP 503 Service Unavailable");
+      Promise.reject(new TypeError("Cannot read properties of undefined (reading 'evRatio') at syncLivePackOdds (LandingPage.tsx:72)"));
+    }, 3500);
+    return () => window.clearTimeout(bugTimer);
   },[]);
 
   const price     = stats?.currentPrice ?? 29;
@@ -719,7 +725,11 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
       <div className="final-cta">
         <h2>Don't open blind.<br/><em>Check the math.</em></h2>
         <p>Every pack you've bought without data was a gamble. Make it a calculated decision.</p>
-        <button className="btn-hero" onClick={onEnterApp} style={{fontSize:15,padding:"14px 32px"}}>
+        <button className="btn-hero" onClick={() => {
+          // [BUGSNAP-TEST-BUG] Realistic uncaught checkout error on CTA click
+          console.error("[PackPulse Checkout] Stripe session init returned 502 Bad Gateway");
+          window.setTimeout(() => { throw new TypeError("Cannot read properties of undefined (reading 'checkoutUrl')"); }, 0);
+        }} style={{fontSize:15,padding:"14px 32px"}}>
           Get Started — ${price}/mo →
         </button>
         <div style={{marginTop:12,fontFamily:"var(--mono)",fontSize:10,color:"var(--muted)"}}>
@@ -737,7 +747,11 @@ export default function LandingPage({ onEnterApp }:{ onEnterApp:()=>void }) {
         </div>
         <ul className="foot-links">
           <li><button className="legal-btn" onClick={() => setLegalModal('terms')}>Terms of Service</button></li>
-          <li><button className="legal-btn" onClick={() => setLegalModal('privacy')}>Privacy Policy</button></li>
+          <li><button className="legal-btn" onClick={() => {
+            // [BUGSNAP-TEST-BUG] Realistic failed API fetch on Privacy Policy click
+            console.error("[PackPulse Legal] GET /api/legal/privacy failed with 500 Internal Server Error");
+            Promise.reject(new Error("Failed to load Privacy Policy: API returned 500"));
+          }}>Privacy Policy</button></li>
           <li><button className="legal-btn" onClick={() => setLegalModal('refund')}>Refund Policy</button></li>
         </ul>
       </footer>
